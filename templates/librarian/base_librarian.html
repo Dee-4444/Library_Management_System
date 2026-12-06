@@ -41,6 +41,11 @@
           <ul class="librarian-nav">
             <li><a href="{{ url_for('librarian.dashboard') }}" class="{% if request.endpoint == 'librarian.dashboard' %}active{% endif %}">Dashboard</a></li>
             <li><a href="{{ url_for('librarian.books') }}" class="{% if request.endpoint == 'librarian.books' %}active{% endif %}">Books Catalog</a></li>
+            <li><a href="{{ url_for('librarian.import_books') }}" class="{% if request.endpoint == 'librarian.import_books' %}active{% endif %}">Bulk Import</a></li>
+            <li><a href="{{ url_for('librarian.inventory') }}" class="{% if request.endpoint == 'librarian.inventory' %}active{% endif %}">Copy Inventory</a></li>
+            {% if current_user.is_super_admin %}
+              <li><a href="{{ url_for('librarian.libraries') }}" class="{% if request.endpoint == 'librarian.libraries' %}active{% endif %}">Libraries &amp; Branches</a></li>
+            {% endif %}
             <li><a href="{{ url_for('librarian.reservations') }}" class="{% if request.endpoint == 'librarian.reservations' %}active{% endif %}">Reservations &amp; Loans</a></li>
             <li><a href="{{ url_for('librarian.exchanges') }}" class="{% if request.endpoint == 'librarian.exchanges' %}active{% endif %}">Exchanges</a></li>
             <li><a href="{{ url_for('librarian.users') }}" class="{% if request.endpoint == 'librarian.users' %}active{% endif %}">Users</a></li>

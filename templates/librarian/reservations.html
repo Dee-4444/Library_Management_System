@@ -3,8 +3,17 @@
 {% block title %}Reservations &amp; Loans | Librarian Portal{% endblock %}
 
 {% block librarian_content %}
-  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Reservations, Checkouts &amp; Returns</h1>
-  <p style="color: var(--ink-muted); margin-bottom: 20px;">Approve pending reader holds, check out available books with due dates, track overdue loans, and record returns.</p>
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+    <div>
+      <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 4px;">Reservations, Checkouts &amp; Returns</h1>
+      <p style="color: var(--ink-muted); margin: 0;">Approve branch holds, check out copies, process renewals and returns, and trigger due-date notifications.</p>
+    </div>
+    <form method="POST" action="{{ url_for('librarian.reservations') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="send_overdue_reminders">
+      <button type="submit" class="btn btn-secondary btn-sm">Send Overdue &amp; Due-Soon Alerts</button>
+    </form>
+  </div>
 
   <div class="two-col-layout" style="margin-bottom: 28px;">
     <!-- Pending Reservation Holds -->
@@ -12,28 +21,33 @@
       <div class="vintage-panel-inner">
         <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Pending Reservations ({{ reserved_books|length }})</h2>
         <ul class="ledger-list">
-          {% for b in reserved_books %}
+          {% for r in reserved_books %}
             <li class="ledger-item">
-              <h3>{{ b.title }}</h3>
-              <p class="ledger-meta">By {{ b.author }} &bull; Held by <strong>{{ b.reserved_by_name or 'Reader' }}</strong>{% if b.reserved_at %} &bull; {{ b.reserved_at[:10] }}{% endif %}</p>
+              <h3>{{ r.title }}</h3>
+              <p class="ledger-meta">
+                By {{ r.author }} &bull; Held by <strong>{{ r.borrower_name or 'Reader' }}</strong><br>
+                Branch: <strong>{{ r.library_name }}</strong> &bull; Copy: <code>{{ r.accession_number }}</code> &bull; Expires: {{ r.expiry_date[:10] }}
+              </p>
               <div class="modal-actions-row">
                 <form method="POST" action="{{ url_for('librarian.reservations') }}" style="display: inline-flex; gap: 6px; align-items: center;">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="action" value="approve_checkout">
-                  <input type="hidden" name="book_id" value="{{ b.id }}">
+                  <input type="hidden" name="reservation_id" value="{{ r.id }}">
+                  <input type="hidden" name="book_id" value="{{ r.book_id }}">
                   <input type="number" name="loan_days" value="{{ default_loan_days }}" min="1" max="90" class="form-control" style="width: 72px; padding: 4px 6px;" title="Loan days">
                   <button type="submit" class="btn btn-primary btn-sm">Approve &amp; Check Out</button>
                 </form>
                 <form method="POST" action="{{ url_for('librarian.reservations') }}" style="display: inline;">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="action" value="reject_reservation">
-                  <input type="hidden" name="book_id" value="{{ b.id }}">
+                  <input type="hidden" name="reservation_id" value="{{ r.id }}">
+                  <input type="hidden" name="book_id" value="{{ r.book_id }}">
                   <button type="submit" class="btn btn-danger-outline btn-sm">Reject</button>
                 </form>
               </div>
             </li>
           {% else %}
-            <li class="ledger-item">No pending reservation holds.</li>
+            <li class="ledger-item">No pending reservation holds for your authorized branches.</li>
           {% endfor %}
         </ul>
       </div>
@@ -46,6 +60,15 @@
         <form method="POST" action="{{ url_for('librarian.reservations') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="direct_checkout">
+          <div class="form-group">
+            <label class="form-label" for="co-branch">Library Branch *</label>
+            <select class="form-control" id="co-branch" name="library_id">
+              <option value="">Any authorized branch with copy</option>
+              {% for br in auth_branches %}
+                <option value="{{ br.id }}">{{ br.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
           <div class="form-group">
             <label class="form-label" for="co-book">Select Available Book *</label>
             <select class="form-control" id="co-book" name="book_id" required>
@@ -80,21 +103,27 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Book</th>
+          <th>Book &amp; Copy</th>
+          <th>Branch</th>
           <th>Borrower</th>
-          <th>Checkout Date</th>
-          <th>Due Date</th>
+          <th>Checkout / Due</th>
           <th>Status</th>
-          <th>Action</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for br in currently_borrowed %}
           <tr>
-            <td><strong>{{ br.book_title }}</strong><br><small>{{ br.book_author }}</small></td>
+            <td>
+              <strong>{{ br.book_title }}</strong><br>
+              <small>{{ br.book_author }}{% if br.accession_number %} &bull; <code>{{ br.accession_number }}</code>{% endif %}</small>
+            </td>
+            <td>{{ br.library_name or 'Main Branch' }}</td>
             <td>{{ br.borrower_name }}<br><small>{{ br.borrower_email }}</small></td>
-            <td>{{ br.checkout_date[:10] if br.checkout_date else 'N/A' }}</td>
-            <td>{{ br.due_date[:10] if br.due_date else 'N/A' }}</td>
+            <td>
+              Out: {{ br.checkout_date[:10] if br.checkout_date else 'N/A' }}<br>
+              Due: <strong>{{ br.due_date[:10] if br.due_date else 'N/A' }}</strong>
+            </td>
             <td>
               {% if br.is_overdue %}
                 <span class="status-badge status-borrowed">Overdue</span>
@@ -103,16 +132,24 @@
               {% endif %}
             </td>
             <td>
-              <form method="POST" action="{{ url_for('librarian.reservations') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="action" value="mark_returned">
-                <input type="hidden" name="borrowing_id" value="{{ br.id }}">
-                <button type="submit" class="btn btn-primary btn-sm">Mark Returned</button>
-              </form>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <form method="POST" action="{{ url_for('librarian.reservations') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="mark_returned">
+                  <input type="hidden" name="borrowing_id" value="{{ br.id }}">
+                  <button type="submit" class="btn btn-primary btn-sm">Mark Returned</button>
+                </form>
+                <form method="POST" action="{{ url_for('librarian.reservations') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="renew_loan">
+                  <input type="hidden" name="borrowing_id" value="{{ br.id }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Renew</button>
+                </form>
+              </div>
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="6">No books are currently checked out.</td></tr>
+          <tr><td colspan="6">No books are currently checked out in your authorized branches.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -125,6 +162,7 @@
       <thead>
         <tr>
           <th>Book</th>
+          <th>Branch</th>
           <th>Reader</th>
           <th>Status</th>
           <th>Reserved</th>
@@ -135,13 +173,14 @@
         {% for h in history_rows %}
           <tr>
             <td>{{ h.book_title }}</td>
+            <td>{{ h.library_name or 'Main Branch' }}</td>
             <td>{{ h.borrower_name }}</td>
             <td><span class="status-badge">{{ h.status }}</span></td>
             <td>{{ h.reserved_at[:10] if h.reserved_at else '' }}</td>
             <td>{{ h.returned_at[:10] if h.returned_at else '—' }}</td>
           </tr>
         {% else %}
-          <tr><td colspan="5">No borrowing history logged yet.</td></tr>
+          <tr><td colspan="6">No borrowing history logged yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

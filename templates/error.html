@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}{{ code }} {{ title }} | Digital Public Library{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>{{ code }} &mdash; {{ title }}</h1>
+      <p>{{ message }}</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container" style="max-width: 640px; text-align: center;">
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <div class="parchment-ornament" aria-hidden="true">&#10086; &#10086; &#10086;</div>
+          <p style="margin-bottom: 20px;">{{ message }}</p>
+          <div class="parchment-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-primary">Return Home</a>
+            <a href="{{ url_for('books_page') }}" class="btn btn-secondary">Browse Catalog</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

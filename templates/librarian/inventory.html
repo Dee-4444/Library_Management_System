@@ -1,0 +1,126 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Copy Inventory | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Branch Physical Copy Inventory</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Add and manage individual physical copies across your authorized library branches.</p>
+
+  <div class="vintage-panel" style="margin-bottom: 24px;">
+    <div class="vintage-panel-inner">
+      <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Add Physical Copies to Branch</h2>
+      <form method="POST" action="{{ url_for('librarian.inventory') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="add_copies">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="inv-book">Book Title *</label>
+            <select class="form-control" id="inv-book" name="book_id" required>
+              {% for bk in all_books %}
+                <option value="{{ bk.id }}">{{ bk.title }} &mdash; {{ bk.author }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inv-branch">Authorized Branch *</label>
+            <select class="form-control" id="inv-branch" name="library_id" required>
+              {% for br in auth_branches %}
+                <option value="{{ br.id }}">{{ br.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inv-qty">Quantity *</label>
+            <input class="form-control" type="number" id="inv-qty" name="quantity" value="1" min="1" max="50">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inv-cond">Condition</label>
+            <select class="form-control" id="inv-cond" name="condition">
+              {% for c in conditions %}
+                <option value="{{ c }}">{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group form-group-full">
+            <label class="form-label" for="inv-notes">Copy Notes (Optional)</label>
+            <input class="form-control" type="text" id="inv-notes" name="notes" placeholder="e.g. Hardcover display shelf">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Add Physical Copies</button>
+      </form>
+    </div>
+  </div>
+
+  <form method="GET" action="{{ url_for('librarian.inventory') }}" class="filter-toolbar">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="inv-q">Search Title or Accession #</label>
+      <input class="form-control" type="search" id="inv-q" name="q" value="{{ q }}" placeholder="e.g. Hobbit or LIB1-BK12">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="inv-f-branch">Branch</label>
+      <select class="form-control" id="inv-f-branch" name="library_id">
+        <option value="all">All Authorized Branches</option>
+        {% for br in auth_branches %}
+          <option value="{{ br.id }}" {% if branch_filter == (br.id|string) %}selected{% endif %}>{{ br.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="inv-f-status">Copy Status</label>
+      <select class="form-control" id="inv-f-status" name="status">
+        <option value="all">All Statuses</option>
+        {% for st in copy_statuses %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+  </form>
+
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Accession #</th>
+          <th>Book</th>
+          <th>Branch</th>
+          <th>Condition &amp; Status</th>
+          <th>Update Copy</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cp in copies %}
+          <tr>
+            <td><code>{{ cp.accession_number }}</code></td>
+            <td><strong>{{ cp.book_title }}</strong><br><small>{{ cp.book_author }}</small></td>
+            <td>{{ cp.library_name }}</td>
+            <td>
+              <span class="status-badge">{{ cp.copy_status }}</span><br>
+              <small>{{ cp.condition }}{% if cp.notes %} &bull; {{ cp.notes }}{% endif %}</small>
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('librarian.inventory') }}" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="update_copy">
+                <input type="hidden" name="copy_id" value="{{ cp.id }}">
+                <select class="form-control" name="condition" style="width: auto; padding: 4px 6px; font-size: 0.82rem;">
+                  {% for c in conditions %}
+                    <option value="{{ c }}" {% if cp.condition == c %}selected{% endif %}>{{ c }}</option>
+                  {% endfor %}
+                </select>
+                <select class="form-control" name="copy_status" style="width: auto; padding: 4px 6px; font-size: 0.82rem;">
+                  {% for st in copy_statuses %}
+                    <option value="{{ st }}" {% if cp.copy_status == st %}selected{% endif %}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">No physical copies match your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

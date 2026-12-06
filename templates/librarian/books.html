@@ -3,8 +3,16 @@
 {% block title %}Book Management | Librarian Portal{% endblock %}
 
 {% block librarian_content %}
-  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Catalog &amp; Book Management</h1>
-  <p style="color: var(--ink-muted); margin-bottom: 20px;">Add, edit, archive, or update book availability and categories across the library.</p>
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+    <div>
+      <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 4px;">Catalog &amp; Book Management</h1>
+      <p style="color: var(--ink-muted); margin: 0;">Add, edit, archive, enrich metadata, and manage catalog titles across the library.</p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <a href="{{ url_for('librarian.import_books') }}" class="btn btn-secondary btn-sm">Bulk CSV / JSON Import</a>
+      <a href="{{ url_for('librarian.inventory') }}" class="btn btn-primary btn-sm">Manage Physical Copies</a>
+    </div>
+  </div>
 
   <!-- Add or Edit Book Panel -->
   <div class="vintage-panel" style="margin-bottom: 28px;">
@@ -29,6 +37,13 @@
             <input class="form-control" type="text" id="lb-author" name="author" value="{{ edit_book.author if edit_book else '' }}" required>
           </div>
           <div class="form-group">
+            <label class="form-label" for="lb-isbn">ISBN-10 or ISBN-13 (Optional)</label>
+            <div style="display: flex; gap: 6px;">
+              <input class="form-control" type="text" id="lb-isbn" name="isbn" value="{{ edit_book.isbn if edit_book else '' }}" placeholder="e.g. 9780547928227">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-lookup-isbn" title="Optional Open Library lookup if enabled">Lookup</button>
+            </div>
+          </div>
+          <div class="form-group">
             <label class="form-label" for="lb-category">Category *</label>
             <select class="form-control" id="lb-category" name="category" required>
               <option value="">Select category</option>
@@ -38,11 +53,47 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="lb-tags">Tags (comma-separated, optional)</label>
+            <label class="form-label" for="lb-publisher">Publisher</label>
+            <input class="form-control" type="text" id="lb-publisher" name="publisher" value="{{ edit_book.publisher if edit_book else '' }}" placeholder="e.g. Penguin Classics">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-year">Publication / Edition Year</label>
+            <input class="form-control" type="text" id="lb-year" name="publication_year" value="{{ edit_book.publication_year or edit_book.edition_year if edit_book else '' }}" placeholder="e.g. 1937">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-language">Language</label>
+            <input class="form-control" type="text" id="lb-language" name="language" value="{{ edit_book.language if edit_book else 'English' }}" placeholder="English">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-tags">Tags (comma-separated)</label>
             <input class="form-control" type="text" id="lb-tags" name="tags" value="{{ edit_book.tags if edit_book else '' }}" placeholder="e.g. Mystery, Victorian, Award Winner">
           </div>
           <div class="form-group">
-            <label class="form-label" for="lb-avail">Availability *</label>
+            <label class="form-label" for="lb-genres">Genres &amp; Subgenres</label>
+            <input class="form-control" type="text" id="lb-genres" name="genres" value="{{ edit_book.genres if edit_book else '' }}" placeholder="e.g. Fantasy, Dark Fantasy">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-subgenres">Subgenres</label>
+            <input class="form-control" type="text" id="lb-subgenres" name="subgenres" value="{{ edit_book.subgenres if edit_book else '' }}" placeholder="e.g. Military Fantasy, Grimdark">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-themes">Themes</label>
+            <input class="form-control" type="text" id="lb-themes" name="themes" value="{{ edit_book.themes if edit_book else '' }}" placeholder="e.g. political intrigue, betrayal">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-tropes">Tropes</label>
+            <input class="form-control" type="text" id="lb-tropes" name="tropes" value="{{ edit_book.tropes if edit_book else '' }}" placeholder="e.g. slow burn, enemies to lovers">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-settings">Settings</label>
+            <input class="form-control" type="text" id="lb-settings" name="settings" value="{{ edit_book.settings if edit_book else '' }}" placeholder="e.g. high school, regency england">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-traits">Character Traits</label>
+            <input class="form-control" type="text" id="lb-traits" name="character_traits" value="{{ edit_book.character_traits if edit_book else '' }}" placeholder="e.g. morally grey female protagonist">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-avail">Summary Availability *</label>
             <select class="form-control" id="lb-avail" name="availability">
               {% for av in availabilities %}
                 <option value="{{ av }}" {% if edit_book and edit_book.availability == av %}selected{% endif %}>{{ av }}</option>
@@ -64,10 +115,20 @@
               {% endfor %}
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label" for="lb-year">Edition / Year</label>
-            <input class="form-control" type="text" id="lb-year" name="edition_year" value="{{ edit_book.edition_year if edit_book else '' }}" placeholder="e.g. 1925">
-          </div>
+          {% if not edit_book and auth_branches %}
+            <div class="form-group">
+              <label class="form-label" for="lb-branch">Initial Branch for Copies</label>
+              <select class="form-control" id="lb-branch" name="initial_library_id">
+                {% for br in auth_branches %}
+                  <option value="{{ br.id }}">{{ br.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lb-copies">Initial Physical Copies</label>
+              <input class="form-control" type="number" id="lb-copies" name="initial_copies" value="1" min="0" max="50">
+            </div>
+          {% endif %}
           <div class="form-group form-group-full">
             <label class="form-label" for="lb-cover">Upload Cover Image (Optional JPG/PNG/WEBP)</label>
             <input class="form-control" type="file" id="lb-cover" name="cover_image" accept=".jpg,.jpeg,.png,.webp">
@@ -90,7 +151,7 @@
   <!-- Filter Bar -->
   <form method="GET" action="{{ url_for('librarian.books') }}" class="filter-toolbar">
     <div class="form-group" style="margin-bottom: 0;">
-      <label class="form-label" for="filter-q">Search Title / Author / Tags</label>
+      <label class="form-label" for="filter-q">Search Title / Author / ISBN / Tags</label>
       <input class="form-control" type="search" id="filter-q" name="q" value="{{ q }}" placeholder="Search catalog...">
     </div>
     <div class="form-group" style="margin-bottom: 0;">
@@ -125,9 +186,9 @@
       <thead>
         <tr>
           <th>ID</th>
-          <th>Book</th>
+          <th>Book &amp; ISBN</th>
           <th>Category &amp; Tags</th>
-          <th>Shelf</th>
+          <th>Copies</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
@@ -139,13 +200,14 @@
             <td>
               <strong>{{ b.title }}</strong><br>
               <span style="color: var(--ink-muted);">{{ b.author }}</span>
+              {% if b.isbn %}<br><small>ISBN: <code>{{ b.isbn }}</code></small>{% endif %}
               {% if b.is_archived %}<br><span class="status-badge status-checkedout">Archived</span>{% endif %}
             </td>
             <td>
               {{ b.category }}
               {% if b.tags %}<br><small style="color: var(--ink-muted);">{{ b.tags }}</small>{% endif %}
             </td>
-            <td>{{ 'Browse' if b.shelf_section == 'browse' else 'Reserve & Exchange' }}</td>
+            <td>{{ b.available_copies or 0 }} / {{ b.total_copies or 0 }} avail.</td>
             <td><span class="status-badge">{{ b.availability }}</span></td>
             <td>
               <div style="display: flex; flex-wrap: wrap; gap: 6px;">
@@ -171,4 +233,36 @@
       </tbody>
     </table>
   </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById("btn-lookup-isbn");
+      if (!btn) return;
+      btn.addEventListener("click", async function () {
+        var isbn = (document.getElementById("lb-isbn").value || "").trim();
+        if (!isbn) return;
+        btn.disabled = true;
+        btn.textContent = "Looking up...";
+        try {
+          var res = await fetch("{{ url_for('librarian.lookup_isbn') }}?isbn=" + encodeURIComponent(isbn));
+          var data = await res.json();
+          if (data.found && data.metadata) {
+            var m = data.metadata;
+            if (m.title && !document.getElementById("lb-title").value) document.getElementById("lb-title").value = m.title;
+            if (m.author && !document.getElementById("lb-author").value) document.getElementById("lb-author").value = m.author;
+            if (m.publisher && !document.getElementById("lb-publisher").value) document.getElementById("lb-publisher").value = m.publisher;
+            if (m.publication_year && !document.getElementById("lb-year").value) document.getElementById("lb-year").value = m.publication_year;
+            if (m.tags && !document.getElementById("lb-tags").value) document.getElementById("lb-tags").value = m.tags;
+          } else {
+            alert(data.message || "External ISBN lookup unavailable.");
+          }
+        } catch (e) {
+          alert("Lookup failed.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Lookup";
+        }
+      });
+    })();
+  </script>
 {% endblock %}

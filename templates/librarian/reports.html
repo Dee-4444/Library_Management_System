@@ -1,15 +1,102 @@
 {% extends "librarian/base_librarian.html" %}
 
-{% block title %}Reports | Librarian Portal{% endblock %}
+{% block title %}Reports &amp; Exports | Librarian Portal{% endblock %}
 
 {% block librarian_content %}
-  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Library Reports &amp; Analytics</h1>
-  <p style="color: var(--ink-muted); margin-bottom: 20px;">Summary of total holdings ({{ total_books }} active volumes), borrowing trends, popular categories, overdue loans, exchanges, and donations.</p>
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Library Reports, Analytics &amp; CSV Exports</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Database-driven analytics across {{ total_books }} active titles, borrowing trends, branch utilization, overdue loans, and reader activity.</p>
+
+  <!-- Date Range & Branch Filter Toolbar -->
+  <form method="GET" action="{{ url_for('librarian.reports') }}" class="filter-toolbar" style="margin-bottom: 18px;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="rep-start">Start Date</label>
+      <input class="form-control" type="date" id="rep-start" name="start_date" value="{{ start_date }}">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="rep-end">End Date</label>
+      <input class="form-control" type="date" id="rep-end" name="end_date" value="{{ end_date }}">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="rep-lib">Branch</label>
+      <select class="form-control" id="rep-lib" name="library_id">
+        <option value="">All Branches</option>
+        {% for lib in libraries %}
+          <option value="{{ lib.id }}" {% if selected_library_id == lib.id %}selected{% endif %}>{{ lib.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+      <a href="{{ url_for('librarian.reports') }}" class="btn btn-secondary btn-sm">Clear</a>
+    </div>
+  </form>
+
+  <!-- CSV Export Bar -->
+  <div class="vintage-panel" style="margin-bottom: 24px;">
+    <div class="vintage-panel-inner">
+      <strong style="margin-right: 12px; color: var(--mahogany);">Download CSV Exports:</strong>
+      <div style="display: inline-flex; flex-wrap: wrap; gap: 8px; margin-top: 6px;">
+        <a href="{{ url_for('librarian.export_reports_csv', report='most_borrowed', start_date=start_date, end_date=end_date, library_id=selected_library_id) }}" class="btn btn-secondary btn-sm">Most Borrowed CSV</a>
+        <a href="{{ url_for('librarian.export_reports_csv', report='overdue', start_date=start_date, end_date=end_date, library_id=selected_library_id) }}" class="btn btn-secondary btn-sm">Overdue Loans CSV</a>
+        <a href="{{ url_for('librarian.export_reports_csv', report='daily_borrowing', start_date=start_date, end_date=end_date, library_id=selected_library_id) }}" class="btn btn-secondary btn-sm">Daily Borrowing CSV</a>
+        <a href="{{ url_for('librarian.export_reports_csv', report='monthly_borrowing', start_date=start_date, end_date=end_date, library_id=selected_library_id) }}" class="btn btn-secondary btn-sm">Monthly Borrowing CSV</a>
+        <a href="{{ url_for('librarian.export_reports_csv', report='branch_utilization', start_date=start_date, end_date=end_date, library_id=selected_library_id) }}" class="btn btn-secondary btn-sm">Branch Utilization CSV</a>
+        <a href="{{ url_for('librarian.export_reports_csv', report='active_readers', start_date=start_date, end_date=end_date, library_id=selected_library_id) }}" class="btn btn-secondary btn-sm">Active Readers CSV</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily & Monthly Borrowing Charts -->
+  <div class="two-col-layout" style="margin-bottom: 28px;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Daily Borrowing Activity</h2>
+        {% set max_daily = (daily_borrowing | map(attribute='count') | max) if daily_borrowing else 1 %}
+        <ul class="ledger-list">
+          {% for d in daily_borrowing %}
+            <li class="ledger-item">
+              <div style="display: flex; justify-content: space-between;">
+                <strong>{{ d.day or 'Unknown' }}</strong>
+                <span>{{ d.count }} events</span>
+              </div>
+              <div class="report-bar-track">
+                <div class="report-bar-fill" style="width: {{ ((d.count / max_daily) * 100) | round(0) }}%;"></div>
+              </div>
+            </li>
+          {% else %}
+            <li class="ledger-item">No borrowing activity in this date range.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Monthly Borrowing Summary</h2>
+        {% set max_monthly = (monthly_borrowing | map(attribute='count') | max) if monthly_borrowing else 1 %}
+        <ul class="ledger-list">
+          {% for m in monthly_borrowing %}
+            <li class="ledger-item">
+              <div style="display: flex; justify-content: space-between;">
+                <strong>{{ m.month or 'Unknown' }}</strong>
+                <span>{{ m.count }} events</span>
+              </div>
+              <div class="report-bar-track">
+                <div class="report-bar-fill" style="width: {{ ((m.count / max_monthly) * 100) | round(0) }}%;"></div>
+              </div>
+            </li>
+          {% else %}
+            <li class="ledger-item">No monthly borrowing records in this range.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
 
   <div class="two-col-layout" style="margin-bottom: 28px;">
     <div class="vintage-panel">
       <div class="vintage-panel-inner">
-        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Most Borrowed Books</h2>
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Most Borrowed Titles</h2>
         <div class="table-scroll">
           <table class="data-table">
             <thead>
@@ -31,14 +118,14 @@
 
     <div class="vintage-panel">
       <div class="vintage-panel-inner">
-        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Most Popular Categories</h2>
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Popular Genres &amp; Categories</h2>
         {% set max_cat = popular_categories[0].book_count if popular_categories else 1 %}
         <ul class="ledger-list">
           {% for c in popular_categories %}
             <li class="ledger-item">
               <div style="display: flex; justify-content: space-between;">
                 <strong>{{ c.category }}</strong>
-                <span>{{ c.book_count }} volumes</span>
+                <span>{{ c.book_count }} titles</span>
               </div>
               <div class="report-bar-track">
                 <div class="report-bar-fill" style="width: {{ ((c.book_count / max_cat) * 100) | round(0) }}%;"></div>
@@ -50,15 +137,70 @@
     </div>
   </div>
 
+  <!-- Branch Utilization & Inventory Distribution -->
   <div class="two-col-layout" style="margin-bottom: 28px;">
     <div class="vintage-panel">
       <div class="vintage-panel-inner">
-        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Currently Borrowed ({{ currently_borrowed|length }})</h2>
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Branch Utilization</h2>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Branch</th><th>Total</th><th>Avail.</th><th>Reserved</th><th>Borrowed</th></tr></thead>
+            <tbody>
+              {% for br in branch_utilization %}
+                <tr>
+                  <td><strong>{{ br.name }}</strong></td>
+                  <td>{{ br.total_copies or 0 }}</td>
+                  <td>{{ br.available_copies or 0 }}</td>
+                  <td>{{ br.reserved_copies or 0 }}</td>
+                  <td>{{ br.borrowed_copies or 0 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Inventory &amp; Reservation Status</h2>
+        <h3 style="font-size: 1.1rem; color: var(--walnut);">Physical Copy Distribution</h3>
+        <ul class="ledger-list" style="margin-bottom: 14px;">
+          {% for inv in inventory_distribution %}
+            <li class="ledger-item" style="display: flex; justify-content: space-between;">
+              <strong>{{ inv.copy_status }}</strong>
+              <span>{{ inv.count }} copies</span>
+            </li>
+          {% endfor %}
+        </ul>
+        <h3 style="font-size: 1.1rem; color: var(--walnut);">Reservation Outcomes</h3>
         <ul class="ledger-list">
-          {% for b in currently_borrowed %}
-            <li class="ledger-item"><strong>{{ b.book_title }}</strong> &mdash; {{ b.borrower_name }} (Due {{ b.due_date[:10] if b.due_date else 'N/A' }})</li>
+          {% for ra in reservation_activity %}
+            <li class="ledger-item" style="display: flex; justify-content: space-between;">
+              <strong>{{ ra.reservation_status }}</strong>
+              <span>{{ ra.count }} holds</span>
+            </li>
           {% else %}
-            <li class="ledger-item">No books currently checked out.</li>
+            <li class="ledger-item">No reservation activity yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Readers & Overdue Records -->
+  <div class="two-col-layout" style="margin-bottom: 28px;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Most Active Readers</h2>
+        <ul class="ledger-list">
+          {% for r in active_readers %}
+            <li class="ledger-item" style="display: flex; justify-content: space-between;">
+              <span><strong>{{ r.full_name }}</strong> <small>({{ r.email }})</small></span>
+              <span>{{ r.loan_count }} loans</span>
+            </li>
+          {% else %}
+            <li class="ledger-item">No registered reader borrowing activity yet.</li>
           {% endfor %}
         </ul>
       </div>
@@ -66,10 +208,12 @@
 
     <div class="vintage-panel">
       <div class="vintage-panel-inner">
-        <h2 style="font-size: 1.5rem; color: #8b3228; margin-bottom: 12px;">Overdue Books ({{ overdue_books|length }})</h2>
+        <h2 style="font-size: 1.5rem; color: #8b3228; margin-bottom: 12px;">Overdue Records ({{ overdue_books|length }})</h2>
         <ul class="ledger-list">
           {% for o in overdue_books %}
-            <li class="ledger-item" style="border-left-color: #8b3228;"><strong>{{ o.book_title }}</strong> &mdash; {{ o.borrower_name }} (Was due {{ o.due_date[:10] }})</li>
+            <li class="ledger-item" style="border-left-color: #8b3228;">
+              <strong>{{ o.book_title }}</strong> &mdash; {{ o.borrower_name }} (Was due {{ o.due_date[:10] }})
+            </li>
           {% else %}
             <li class="ledger-item">No overdue books!</li>
           {% endfor %}

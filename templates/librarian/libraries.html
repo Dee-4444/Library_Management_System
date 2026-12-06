@@ -1,0 +1,172 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Libraries &amp; Branches | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Multi-Library Branches &amp; Staff Assignments</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Manage library branches and control which branches each librarian is authorized to administer.</p>
+
+  <div class="two-col-layout" style="margin-bottom: 28px;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Add Library Branch</h2>
+        <form method="POST" action="{{ url_for('librarian.libraries') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="add_library">
+          <div class="form-grid">
+            <div class="form-group form-group-full">
+              <label class="form-label" for="lib-name">Branch Name *</label>
+              <input class="form-control" type="text" id="lib-name" name="name" required placeholder="e.g. Westside Community Branch">
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="lib-address">Street Address *</label>
+              <input class="form-control" type="text" id="lib-address" name="address" required placeholder="e.g. 55 Oak Lane">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lib-city">City</label>
+              <input class="form-control" type="text" id="lib-city" name="city">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lib-state">State / Postal Code</label>
+              <div style="display: flex; gap: 6px;">
+                <input class="form-control" type="text" id="lib-state" name="state" placeholder="State">
+                <input class="form-control" type="text" name="postal_code" placeholder="Postal">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lib-phone">Contact Phone</label>
+              <input class="form-control" type="text" id="lib-phone" name="contact_phone">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lib-email">Email</label>
+              <input class="form-control" type="email" id="lib-email" name="email">
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="lib-hours">Opening Hours</label>
+              <input class="form-control" type="text" id="lib-hours" name="opening_hours" placeholder="Mon-Sat 9:00 AM - 6:00 PM">
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="lib-desc">Description</label>
+              <textarea class="form-control" id="lib-desc" name="description"></textarea>
+            </div>
+            <div class="form-group form-group-full">
+              <label style="display: flex; gap: 8px; align-items: center;">
+                <input type="checkbox" name="is_sample" value="1"> Mark as Sample Test Location
+              </label>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Branch</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Create Branch-Scoped Librarian</h2>
+        <form method="POST" action="{{ url_for('librarian.libraries') }}" style="margin-bottom: 24px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="create_branch_librarian">
+          <div class="form-group">
+            <label class="form-label" for="bl-name">Librarian Full Name *</label>
+            <input class="form-control" type="text" id="bl-name" name="full_name" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="bl-email">Email *</label>
+            <input class="form-control" type="email" id="bl-email" name="email" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="bl-pass">Password (min 8 chars) *</label>
+            <input class="form-control" type="password" id="bl-pass" name="password" minlength="8" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="bl-branch">Assigned Branch *</label>
+            <select class="form-control" id="bl-branch" name="library_id" required>
+              {% for lib in libraries %}
+                <option value="{{ lib.id }}">{{ lib.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Create Branch Librarian</button>
+        </form>
+
+        <h3 style="font-size: 1.25rem; color: var(--walnut); margin-bottom: 10px;">Assign Existing Librarian to Branch</h3>
+        <form method="POST" action="{{ url_for('librarian.libraries') }}" style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="assign_branch">
+          <select class="form-control" name="user_id" style="flex: 1;">
+            {% for l in librarians %}
+              <option value="{{ l.id }}">{{ l.full_name }} ({{ 'Head' if l.is_super_admin else 'Branch' }})</option>
+            {% endfor %}
+          </select>
+          <select class="form-control" name="library_id" style="flex: 1;">
+            {% for lib in libraries %}
+              <option value="{{ lib.id }}">{{ lib.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-secondary btn-sm">Assign</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="vintage-panel" style="margin-bottom: 28px;">
+    <div class="vintage-panel-inner">
+      <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Participating Branches ({{ libraries|length }})</h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>ID</th><th>Branch</th><th>Address</th><th>Copies</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            {% for lib in libraries %}
+              <tr>
+                <td>#{{ lib.id }}</td>
+                <td><strong>{{ lib.name }}</strong>{% if lib.is_sample %}<br><small>Sample Test Data</small>{% endif %}</td>
+                <td>{{ lib.address }}, {{ lib.city }}</td>
+                <td>{{ lib.available_copies or 0 }} / {{ lib.total_copies or 0 }} avail.</td>
+                <td><span class="status-badge {{ 'status-available' if lib.is_active else 'status-borrowed' }}">{{ 'Active' if lib.is_active else 'Inactive' }}</span></td>
+                <td>
+                  <form method="POST" action="{{ url_for('librarian.libraries') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="toggle_library">
+                    <input type="hidden" name="library_id" value="{{ lib.id }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ 'Deactivate' if lib.is_active else 'Activate' }}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="vintage-panel">
+    <div class="vintage-panel-inner">
+      <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Librarian Branch Assignments</h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Librarian</th><th>Assigned Branch</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for a in assignments %}
+              <tr>
+                <td>{{ a.librarian_name }}</td>
+                <td>{{ a.library_name }}</td>
+                <td>
+                  <form method="POST" action="{{ url_for('librarian.libraries') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="remove_branch_assignment">
+                    <input type="hidden" name="assignment_id" value="{{ a.id }}">
+                    <button type="submit" class="btn btn-danger-outline btn-sm">Unassign</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3">No explicit branch restrictions assigned yet (head librarians can access all branches).</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endblock %}

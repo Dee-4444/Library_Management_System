@@ -6,21 +6,21 @@
   <section class="page-banner">
     <div class="container">
       <h1>Community Library Catalog</h1>
-      <p>Search our entire neighborhood collection by title, author, category, or availability, and reserve books directly.</p>
+      <p>Intelligent discovery across participating branches &mdash; search by title, author, ISBN, typos, or conversational descriptions.</p>
     </div>
   </section>
 
   <section class="page-section">
     <div class="container">
-      <div class="filter-toolbar" role="search" aria-label="Filter library catalog">
+      <div class="filter-toolbar filter-toolbar-extended" role="search" aria-label="Filter library catalog">
         <div class="form-group" style="margin-bottom: 0;">
-          <label class="form-label" for="catalog-search-input">Search Title, Author, or Category</label>
+          <label class="form-label" for="catalog-search-input">Search Title, Author, ISBN, or Natural Query</label>
           <input
             type="search"
             id="catalog-search-input"
             class="form-control"
             value="{{ initial_query }}"
-            placeholder="e.g. Pride and Prejudice, Orwell, Philosophy..."
+            placeholder="e.g. 'Fantasy books with morally grey female protagonists' or 'the hobit'"
           >
         </div>
 
@@ -46,14 +46,43 @@
           </select>
         </div>
 
-        <div>
-          <button type="button" class="btn btn-secondary" id="catalog-reset-btn">Reset Filters</button>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="catalog-library-select">Library Branch</label>
+          <select id="catalog-library-select" class="form-control">
+            <option value="">All Branches</option>
+            {% for lib in libraries %}
+              <option value="{{ lib.id }}" {% if initial_library_id == (lib.id|string) %}selected{% endif %}>{{ lib.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="catalog-language-select">Language</label>
+          <select id="catalog-language-select" class="form-control">
+            <option value="all">All Languages</option>
+            {% for lang in languages %}
+              <option value="{{ lang }}" {% if initial_language == lang %}selected{% endif %}>{{ lang }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" class="btn btn-secondary" id="catalog-reset-btn">Reset</button>
         </div>
       </div>
 
-      <p id="catalog-results-count" style="color: var(--ink-muted); margin-bottom: 18px; font-style: italic;"></p>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+        <p id="catalog-results-count" style="color: var(--ink-muted); margin: 0; font-style: italic;"></p>
+        <span id="catalog-search-mode" style="font-size: 0.82rem; color: var(--walnut);"></span>
+      </div>
+
+      <div id="catalog-loading-state" style="display: none; padding: 16px; text-align: center; color: var(--walnut); font-style: italic;">
+        Searching catalog...
+      </div>
 
       <div class="catalog-grid" id="catalog-grid"></div>
+
+      <div id="catalog-pagination" class="pagination-bar" style="margin-top: 26px;"></div>
     </div>
   </section>
 

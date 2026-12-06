@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}{{ book.title }} | Digital Public Library{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>{{ book.title }}</h1>
+      <p>By {{ book.author }} &bull; {{ book.category }}{% if book.publication_year %} &bull; {{ book.publication_year }}{% endif %}</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container">
+      <div class="vintage-panel" style="margin-bottom: 28px;">
+        <div class="vintage-panel-inner">
+          <div id="book-detail-page-feedback"></div>
+          <div class="book-details-layout">
+            <div class="book-details-cover-wrap">
+              {% if book.cover_image %}
+                <div class="book-cover-photo">
+                  <img src="{{ url_for('static', filename=book.cover_image) }}" alt="Cover of {{ book.title }}">
+                </div>
+              {% else %}
+                <div class="book-cover cover-{{ book.cover_theme }}">
+                  <span class="book-cover-category">{{ book.category }}</span>
+                  <span class="book-cover-title">{{ book.title }}</span>
+                  <span class="book-cover-ornament" aria-hidden="true">&#10086;</span>
+                  <span class="book-cover-author">{{ book.author }}</span>
+                </div>
+              {% endif %}
+            </div>
+
+            <div>
+              <ul class="book-meta-list">
+                <li><strong>Title:</strong> {{ book.title }}</li>
+                <li><strong>Author:</strong> {{ book.author }}</li>
+                <li><strong>Category:</strong> {{ book.category }}</li>
+                {% if book.isbn %}<li><strong>ISBN:</strong> <code>{{ book.isbn }}</code></li>{% endif %}
+                {% if book.publisher %}<li><strong>Publisher:</strong> {{ book.publisher }}</li>{% endif %}
+                <li><strong>Language:</strong> {{ book.language or 'English' }}</li>
+                {% if book.genres %}<li><strong>Genres:</strong> {{ book.genres }}{% if book.subgenres %} ({{ book.subgenres }}){% endif %}</li>{% endif %}
+                {% if book.themes %}<li><strong>Themes:</strong> {{ book.themes }}</li>{% endif %}
+                {% if book.tropes %}<li><strong>Tropes:</strong> {{ book.tropes }}</li>{% endif %}
+                {% if book.settings %}<li><strong>Settings:</strong> {{ book.settings }}</li>{% endif %}
+                {% if book.character_traits %}<li><strong>Characters:</strong> {{ book.character_traits }}</li>{% endif %}
+                {% if book.tags_list %}
+                  <li>
+                    <strong>Tags:</strong>
+                    {% for t in book.tags_list %}<span class="tag-chip">{{ t }}</span>{% endfor %}
+                  </li>
+                {% endif %}
+                <li>
+                  <strong>Summary Status:</strong>
+                  <span class="status-badge {% if book.available_copies > 0 %}status-available{% else %}status-reserved{% endif %}">
+                    {{ book.available_copies }} of {{ book.total_copies }} copies available
+                  </span>
+                </li>
+              </ul>
+
+              <div class="book-details-desc">{{ book.description }}</div>
+
+              {% if my_reservation %}
+                <div class="alert alert-info">
+                  You hold an active reservation (<strong>{{ my_reservation.accession_number }}</strong>) at <strong>{{ my_reservation.library_name }}</strong> until {{ my_reservation.expiry_date[:10] }}.
+                </div>
+                <button type="button" class="btn btn-danger-outline btn-sm js-cancel-reservation-id" data-reservation-id="{{ my_reservation.id }}" data-book-id="{{ book.id }}">
+                  Cancel My Reservation
+                </button>
+              {% endif %}
+
+              <a href="{{ url_for('books_page') }}" class="btn btn-secondary btn-sm">Back to Catalog</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Branch-by-Branch Availability -->
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 12px;">Branch Availability &amp; Physical Copies</h2>
+          <p style="color: var(--ink-muted); font-size: 0.9rem; margin-bottom: 16px;">
+            Each library branch tracks its own physical copies independently. Reserve an available copy at your preferred branch below.
+          </p>
+
+          <div class="table-scroll" style="margin-bottom: 24px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Branch</th>
+                  <th>Address &amp; Hours</th>
+                  <th>Total</th>
+                  <th>Available</th>
+                  <th>Reserved</th>
+                  <th>Checked Out</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for br in branch_availability %}
+                  <tr>
+                    <td>
+                      <a href="{{ url_for('library_detail_page', library_id=br.library_id) }}" style="font-weight: 700; text-decoration: underline;">
+                        {{ br.library_name }}
+                      </a>
+                    </td>
+                    <td>
+                      <small>{{ br.address }}, {{ br.city }}</small><br>
+                      <small style="color: var(--ink-muted);">{{ br.opening_hours }}</small>
+                    </td>
+                    <td>{{ br.total_copies or 0 }}</td>
+                    <td><strong style="color: #234721;">{{ br.available_copies or 0 }}</strong></td>
+                    <td>{{ br.reserved_copies or 0 }}</td>
+                    <td>{{ br.borrowed_copies or 0 }}</td>
+                    <td>
+                      {% if (br.available_copies or 0) > 0 and not my_reservation %}
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-sm js-reserve-branch-btn"
+                          data-book-id="{{ book.id }}"
+                          data-library-id="{{ br.library_id }}"
+                          data-library-name="{{ br.library_name }}"
+                        >
+                          Reserve at Branch
+                        </button>
+                      {% elif (br.total_copies or 0) == 0 %}
+                        <span style="font-size: 0.82rem; color: var(--ink-muted);">Not stocked</span>
+                      {% elif my_reservation %}
+                        <span style="font-size: 0.82rem; color: var(--ink-muted);">Active hold placed</span>
+                      {% else %}
+                        <span style="font-size: 0.82rem; color: var(--ink-muted);">All copies in use</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          {% if copies %}
+            <h3 style="font-size: 1.25rem; color: var(--walnut); margin-bottom: 10px;">Individual Physical Copies</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Accession #</th><th>Branch</th><th>Condition</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  {% for cp in copies %}
+                    <tr>
+                      <td><code>{{ cp.accession_number }}</code></td>
+                      <td>{{ cp.library_name }}</td>
+                      <td>{{ cp.condition }}</td>
+                      <td><span class="status-badge">{{ cp.copy_status }}</span></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

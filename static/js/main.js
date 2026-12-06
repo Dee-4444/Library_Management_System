@@ -1,7 +1,7 @@
 /**
  * Digital Public Library and Book Exchange System
- * Client-side state, shelves, search, reservations, exchange workflow,
- * Indian phone validation (+91XXXXXXXXXX), private messaging, and CSRF handling.
+ * Client-side state, shelves, intelligent search API integration,
+ * branch reservations, loan renewals, exchange workflow, and CSRF handling.
  */
 (function (window, document) {
   "use strict";
@@ -12,6 +12,8 @@
   const state = {
     books: [],
     selectedBookId: null,
+    catalogPage: 1,
+    catalogPerPage: 12,
   };
 
   function getCsrfToken() {
@@ -30,11 +32,6 @@
     return fetch(url, opts);
   }
 
-  /**
-   * Validate Indian phone number in +91XXXXXXXXXX format.
-   * If the input belongs to a "+91" prefixed box where user types 10 digits,
-   * prefix "+91" only if they didn't already include "+91".
-   */
   function validateIndianPhoneInput(rawValue, hasPrefixBadge) {
     let cleaned = (rawValue || "").trim();
     if (!cleaned) {
@@ -52,10 +49,6 @@
     }
     return { valid: true, value: cleaned, error: "" };
   }
-
-  // ------------------------------------------------------------------
-  // Utilities & Modal Management
-  // ------------------------------------------------------------------
 
   function openModal(modalId) {
     const modal = document.getElementById(modalId);
@@ -118,13 +111,9 @@
         });
       window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reserved));
     } catch (err) {
-      // Ignore storage quota / privacy mode errors
+      // Ignore storage errors
     }
   }
-
-  // ------------------------------------------------------------------
-  // Book Data & Rendering
-  // ------------------------------------------------------------------
 
   function upsertBook(updatedBook) {
     const idx = state.books.findIndex(function (b) {
@@ -168,13 +157,13 @@
     renderShelfTrack("reserve-shelf-track", reserveBooks);
 
     if (document.getElementById("catalog-grid")) {
-      renderCatalogGrid();
+      fetchAndRenderCatalog();
     }
 
     const searchBand = document.getElementById("home-search-results-band");
     const searchInput = document.getElementById("hero-search-input");
     if (searchBand && searchBand.style.display !== "none" && searchInput) {
-      renderHomeSearchResults(searchInput.value);
+      fetchAndRenderHomeSearch(searchInput.value);
     }
   }
 
@@ -205,12 +194,15 @@
     openModal("book-details-modal");
   }
 
-  async function handleReserveBook(bookId, readerName) {
+  async function handleReserveBook(bookId, readerName, libraryId) {
     try {
+      const payload = { reader_name: readerName };
+      if (libraryId) payload.library_id = Number(libraryId);
+
       const res = await apiFetch(`/api/books/${bookId}/reserve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reader_name: readerName }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -266,11 +258,6 @@
       const accountCard = document.querySelector(`[data-account-book-id="${bookId}"]`);
       if (accountCard) {
         accountCard.remove();
-        const accountGrid = document.getElementById("account-reservations-grid");
-        if (accountGrid && accountGrid.children.length === 0) {
-          accountGrid.innerHTML =
-            '<p style="color: var(--ink-muted);">You currently have no active book reservations. Visit the <a href="/books">Book Catalog</a> to reserve a title.</p>';
-        }
       }
     } catch (err) {
       const feedback = document.getElementById("book-details-feedback");
@@ -279,32 +266,22 @@
   }
 
   // ------------------------------------------------------------------
-  // Search & Catalog Filtering
+  // Backend Search API Integration (Home & Catalog)
   // ------------------------------------------------------------------
 
-  function filterBooks(query, category, availability) {
-    const q = (query || "").trim().toLowerCase();
-    const cat = (category || "").trim().toLowerCase();
-    const avail = (availability || "").trim().toLowerCase();
-
-    return state.books.filter(function (book) {
-      if (q) {
-        const hay = `${book.title} ${book.author} ${book.category} ${book.tags || ""}`.toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      if (cat && cat !== "all" && book.category.toLowerCase() !== cat) {
-        return false;
-      }
-      if (avail && avail !== "all") {
-        if (book.availability.toLowerCase() !== avail) {
-          return false;
-        }
-      }
-      return true;
-    });
+  function debounce(fn, delayMs) {
+    let timer = null;
+    return function () {
+      const args = arguments;
+      const ctx = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        fn.apply(ctx, args);
+      }, delayMs);
+    };
   }
 
-  function renderHomeSearchResults(query) {
+  async function fetchAndRenderHomeSearch(query) {
     const band = document.getElementById("home-search-results-band");
     const grid = document.getElementById("home-search-results-grid");
     const countLabel = document.getElementById("home-search-results-title");
@@ -316,67 +293,224 @@
       return;
     }
 
-    const matches = filterBooks(trimmed, "all", "all");
     band.style.display = "block";
-    countLabel.textContent = `Search Results for "${trimmed}" (${matches.length} ${matches.length === 1 ? "book" : "books"})`;
-    grid.innerHTML = "";
+    countLabel.textContent = `Searching for "${trimmed}"...`;
 
-    if (!matches.length) {
-      grid.innerHTML = `
-        <div style="grid-column: 1 / -1; background: var(--cream); border: 1px solid var(--antique-wood); padding: 20px;">
-          No books matched <strong>${window.LibraryComponents.escapeHtml(trimmed)}</strong>. Try searching by title (e.g., <em>1984</em>), author (e.g., <em>Jane Austen</em>), or category (e.g., <em>Horror</em>, <em>Fantasy</em>).
-        </div>
-      `;
-      return;
-    }
+    try {
+      const params = new URLSearchParams({ q: trimmed, per_page: "16" });
+      const res = await apiFetch(`/api/search?${params.toString()}`);
+      const data = await res.json();
+      const matches = data.books || [];
 
-    matches.forEach(function (book) {
-      const card = window.LibraryComponents.createBookCard(book, {
-        variant: "catalog",
-        onSelect: openBookDetails,
+      matches.forEach(upsertBook);
+
+      const modeTag = data.semantic_active ? " • Semantic + NLP + Fuzzy" : " • Intelligent NLP + Fuzzy";
+      countLabel.textContent = `Search Results for "${trimmed}" (${data.count || matches.length} ${(data.count || matches.length) === 1 ? "book" : "books"}${modeTag})`;
+      grid.innerHTML = "";
+
+      if (!matches.length) {
+        grid.innerHTML = `
+          <div style="grid-column: 1 / -1; background: var(--cream); border: 1px solid var(--antique-wood); padding: 20px;">
+            No books matched <strong>${window.LibraryComponents.escapeHtml(trimmed)}</strong>. Try searching by title, author, genre, or natural description (e.g., <em>Dark fantasy with political intrigue</em>).
+          </div>
+        `;
+        return;
+      }
+
+      matches.forEach(function (book) {
+        const card = window.LibraryComponents.createBookCard(book, {
+          variant: "catalog",
+          onSelect: openBookDetails,
+        });
+        grid.appendChild(card);
       });
-      grid.appendChild(card);
-    });
+    } catch (err) {
+      countLabel.textContent = `Could not complete search for "${trimmed}".`;
+    }
   }
 
-  function renderCatalogGrid() {
+  function renderCatalogPagination(totalPages, currentPage) {
+    const container = document.getElementById("catalog-pagination");
+    if (!container) return;
+    container.innerHTML = "";
+    if (totalPages <= 1) return;
+
+    for (let p = 1; p <= totalPages; p++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = p === currentPage ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+      btn.textContent = String(p);
+      btn.addEventListener("click", function () {
+        state.catalogPage = p;
+        fetchAndRenderCatalog();
+        window.scrollTo({ top: 180, behavior: "smooth" });
+      });
+      container.appendChild(btn);
+    }
+  }
+
+  async function fetchAndRenderCatalog() {
     const grid = document.getElementById("catalog-grid");
     if (!grid) return;
 
     const searchInput = document.getElementById("catalog-search-input");
     const categorySelect = document.getElementById("catalog-category-select");
     const availabilitySelect = document.getElementById("catalog-availability-select");
+    const librarySelect = document.getElementById("catalog-library-select");
+    const languageSelect = document.getElementById("catalog-language-select");
     const countEl = document.getElementById("catalog-results-count");
+    const modeEl = document.getElementById("catalog-search-mode");
+    const loadingEl = document.getElementById("catalog-loading-state");
 
-    const matches = filterBooks(
-      searchInput ? searchInput.value : "",
-      categorySelect ? categorySelect.value : "all",
-      availabilitySelect ? availabilitySelect.value : "all"
-    );
-
-    if (countEl) {
-      countEl.textContent = `Showing ${matches.length} of ${state.books.length} community volumes`;
-    }
-
-    grid.innerHTML = "";
-    if (!matches.length) {
-      grid.innerHTML =
-        '<div style="grid-column: 1 / -1; background: var(--parchment); border: 1.5px solid var(--antique-wood); padding: 24px; text-align: center;">No books match the selected search or filters. Try clearing your filters.</div>';
-      return;
-    }
-
-    matches.forEach(function (book) {
-      const card = window.LibraryComponents.createBookCard(book, {
-        variant: "catalog",
-        onSelect: openBookDetails,
-      });
-      grid.appendChild(card);
+    const params = new URLSearchParams({
+      q: searchInput ? searchInput.value.trim() : "",
+      category: categorySelect ? categorySelect.value : "all",
+      availability: availabilitySelect ? availabilitySelect.value : "all",
+      library_id: librarySelect ? librarySelect.value : "",
+      language: languageSelect ? languageSelect.value : "all",
+      page: String(state.catalogPage),
+      per_page: String(state.catalogPerPage),
     });
+
+    if (loadingEl) loadingEl.style.display = "block";
+
+    try {
+      const res = await apiFetch(`/api/search?${params.toString()}`);
+      const data = await res.json();
+      const matches = data.books || [];
+      matches.forEach(upsertBook);
+
+      if (countEl) {
+        countEl.textContent = `Found ${data.count || 0} matching ${(data.count || 0) === 1 ? "title" : "titles"} (page ${data.page || 1} of ${data.total_pages || 1})`;
+      }
+      if (modeEl) {
+        modeEl.textContent = data.query
+          ? data.semantic_active
+            ? "Mode: Semantic AI + NLP + RapidFuzz"
+            : "Mode: NLP Metadata + RapidFuzz"
+          : "Mode: Browse & Branch Filters";
+      }
+
+      grid.innerHTML = "";
+      if (!matches.length) {
+        grid.innerHTML =
+          '<div style="grid-column: 1 / -1; background: var(--parchment); border: 1.5px solid var(--antique-wood); padding: 24px; text-align: center;">No books match the selected search or filters. Try clearing your filters.</div>';
+        renderCatalogPagination(1, 1);
+        return;
+      }
+
+      matches.forEach(function (book) {
+        const card = window.LibraryComponents.createBookCard(book, {
+          variant: "catalog",
+          onSelect: openBookDetails,
+        });
+        grid.appendChild(card);
+      });
+      renderCatalogPagination(data.total_pages || 1, data.page || 1);
+    } catch (err) {
+      grid.innerHTML =
+        '<div style="grid-column: 1 / -1;" class="alert alert-error">Error searching catalog. Please try again.</div>';
+    } finally {
+      if (loadingEl) loadingEl.style.display = "none";
+    }
   }
 
   // ------------------------------------------------------------------
-  // Donate, Exchange, Request Exchange, Messaging, Contact, Auth
+  // Branch Direct Reserve, Account Actions, Donate, Exchange, Contact, Auth
   // ------------------------------------------------------------------
+
+  function initBranchAndAccountActions() {
+    document.querySelectorAll(".js-reserve-branch-btn").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const bookId = btn.getAttribute("data-book-id");
+        const libraryId = btn.getAttribute("data-library-id");
+        const libraryName = btn.getAttribute("data-library-name");
+        const defaultName = document.body.dataset.userName || "";
+        const readerName = defaultName || window.prompt(`Enter your name to reserve at ${libraryName}:`, "");
+        if (!readerName || readerName.trim().length < 2) return;
+
+        const feedback =
+          document.getElementById("book-detail-page-feedback") ||
+          document.getElementById("branch-reserve-feedback");
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/books/${bookId}/reserve`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reader_name: readerName.trim(), library_id: Number(libraryId) }),
+          });
+          const data = await res.json();
+          showBanner(feedback, res.ok ? "success" : "error", data.message || data.error);
+          if (res.ok) {
+            setTimeout(function () {
+              window.location.reload();
+            }, 650);
+          } else {
+            btn.disabled = false;
+          }
+        } catch (err) {
+          showBanner(feedback, "error", "Network error reserving copy.");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-cancel-reservation-id").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const resId = btn.getAttribute("data-reservation-id");
+        const feedback =
+          document.getElementById("book-detail-page-feedback") ||
+          document.getElementById("account-action-feedback");
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/reservations/${resId}/cancel`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          const data = await res.json();
+          showBanner(feedback, res.ok ? "success" : "error", data.message || data.error);
+          if (res.ok) {
+            setTimeout(function () {
+              window.location.reload();
+            }, 550);
+          } else {
+            btn.disabled = false;
+          }
+        } catch (err) {
+          showBanner(feedback, "error", "Network error cancelling reservation.");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    document.querySelectorAll(".js-renew-borrowing").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const borrowingId = btn.getAttribute("data-borrowing-id");
+        const feedback = document.getElementById("account-action-feedback");
+        btn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/borrowings/${borrowingId}/renew`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          const data = await res.json();
+          showBanner(feedback, res.ok ? "success" : "error", data.message || data.error);
+          if (res.ok) {
+            setTimeout(function () {
+              window.location.reload();
+            }, 650);
+          } else {
+            btn.disabled = false;
+          }
+        } catch (err) {
+          showBanner(feedback, "error", "Network error renewing loan.");
+          btn.disabled = false;
+        }
+      });
+    });
+  }
 
   function initDonateForms() {
     document.querySelectorAll(".js-donate-form").forEach(function (form) {
@@ -532,7 +666,6 @@
   }
 
   function initExchangeBoardInteractions() {
-    // Open "Request Exchange" modal from listing cards
     document.querySelectorAll(".js-open-request-exchange").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (document.body.dataset.authenticated !== "true") {
@@ -625,7 +758,6 @@
       });
     }
 
-    // Cancel own offer, report listing, accept/decline/cancel/complete request buttons
     document.querySelectorAll("[data-exchange-action]").forEach(function (btn) {
       btn.addEventListener("click", async function () {
         const action = btn.getAttribute("data-exchange-action");
@@ -634,6 +766,10 @@
           document.getElementById("thread-action-feedback") ||
           document.getElementById("exchange-page-feedback") ||
           document.getElementById("account-action-feedback");
+
+        if (action === "cancel-offer" && !window.confirm("Are you sure you want to withdraw this exchange listing?")) {
+          return;
+        }
 
         let endpoint = "";
         let payload = {};
@@ -745,7 +881,6 @@
       });
     }
 
-    // Periodic refresh for messages
     setInterval(async function () {
       try {
         const res = await apiFetch(`/api/exchange-requests/${reqId}/messages`);
@@ -774,6 +909,7 @@
           }
           phoneVal = check.value;
         }
+        const prefSelect = profileForm.querySelector('[name="preferred_library_id"]');
         try {
           const res = await apiFetch("/api/account/profile", {
             method: "POST",
@@ -782,6 +918,7 @@
               full_name: profileForm.full_name.value.trim(),
               neighborhood: profileForm.neighborhood.value.trim(),
               phone: phoneVal,
+              preferred_library_id: prefSelect ? prefSelect.value : null,
             }),
           });
           const data = await res.json();
@@ -939,10 +1076,6 @@
     });
   }
 
-  // ------------------------------------------------------------------
-  // Initialization
-  // ------------------------------------------------------------------
-
   function initModalsAndNavigation() {
     const mobileBtn = document.getElementById("mobile-menu-toggle");
     const navBar = document.getElementById("primary-nav-bar");
@@ -1006,23 +1139,25 @@
     const clearBtn = document.getElementById("btn-clear-home-search");
     if (!form || !input) return;
 
+    const debouncedSearch = debounce(function () {
+      fetchAndRenderHomeSearch(input.value);
+    }, 260);
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      renderHomeSearchResults(input.value);
+      fetchAndRenderHomeSearch(input.value);
       const band = document.getElementById("home-search-results-band");
       if (band && band.style.display !== "none") {
         band.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     });
 
-    input.addEventListener("input", function () {
-      renderHomeSearchResults(input.value);
-    });
+    input.addEventListener("input", debouncedSearch);
 
     document.querySelectorAll("[data-search-hint]").forEach(function (chip) {
       chip.addEventListener("click", function () {
         input.value = chip.getAttribute("data-search-hint");
-        renderHomeSearchResults(input.value);
+        fetchAndRenderHomeSearch(input.value);
         const band = document.getElementById("home-search-results-band");
         if (band) band.scrollIntoView({ behavior: "smooth", block: "start" });
       });
@@ -1031,7 +1166,7 @@
     if (clearBtn) {
       clearBtn.addEventListener("click", function () {
         input.value = "";
-        renderHomeSearchResults("");
+        fetchAndRenderHomeSearch("");
       });
     }
   }
@@ -1040,14 +1175,27 @@
     const searchInput = document.getElementById("catalog-search-input");
     const categorySelect = document.getElementById("catalog-category-select");
     const availabilitySelect = document.getElementById("catalog-availability-select");
+    const librarySelect = document.getElementById("catalog-library-select");
+    const languageSelect = document.getElementById("catalog-language-select");
     const resetBtn = document.getElementById("catalog-reset-btn");
 
     if (!document.getElementById("catalog-grid")) return;
 
-    [searchInput, categorySelect, availabilitySelect].forEach(function (el) {
+    const debouncedCatalog = debounce(function () {
+      state.catalogPage = 1;
+      fetchAndRenderCatalog();
+    }, 220);
+
+    if (searchInput) {
+      searchInput.addEventListener("input", debouncedCatalog);
+    }
+
+    [categorySelect, availabilitySelect, librarySelect, languageSelect].forEach(function (el) {
       if (!el) return;
-      el.addEventListener("input", renderCatalogGrid);
-      el.addEventListener("change", renderCatalogGrid);
+      el.addEventListener("change", function () {
+        state.catalogPage = 1;
+        fetchAndRenderCatalog();
+      });
     });
 
     if (resetBtn) {
@@ -1055,7 +1203,10 @@
         if (searchInput) searchInput.value = "";
         if (categorySelect) categorySelect.value = "all";
         if (availabilitySelect) availabilitySelect.value = "all";
-        renderCatalogGrid();
+        if (librarySelect) librarySelect.value = "";
+        if (languageSelect) languageSelect.value = "all";
+        state.catalogPage = 1;
+        fetchAndRenderCatalog();
       });
     }
   }
@@ -1081,6 +1232,7 @@
     initModalsAndNavigation();
     initHomeSearch();
     initCatalogFilters();
+    initBranchAndAccountActions();
     initDonateForms();
     initExchangeForms();
     initExchangeBoardInteractions();

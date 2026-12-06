@@ -1772,3 +1772,49 @@ textarea.form-control {
     border-top: 2px solid var(--walnut);
   }
 }
+
+/* ==========================================================================
+   Multi-Library, Extended Catalog Toolbar, Copy Notes, & Pagination
+   ========================================================================== */
+
+.filter-toolbar-extended {
+  grid-template-columns: 1.6fr 1fr 1fr 1.1fr 0.9fr auto;
+}
+
+.book-copy-note {
+  font-size: 0.74rem;
+  color: var(--walnut);
+  margin-bottom: 4px;
+}
+
+.book-match-note {
+  font-size: 0.72rem;
+  color: #5b3b1e;
+  background: #f6ead2;
+  border: 1px solid rgba(185, 154, 80, 0.55);
+  padding: 2px 6px;
+  margin-bottom: 6px;
+  border-radius: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pagination-bar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 1120px) {
+  .filter-toolbar-extended {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .filter-toolbar-extended {
+    grid-template-columns: 1fr;
+  }
+}

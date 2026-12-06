@@ -34,7 +34,8 @@
         <nav aria-label="Primary Navigation">
           <ul class="nav-links">
             <li><a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Home</a></li>
-            <li><a href="{{ url_for('books_page') }}" class="{% if request.endpoint == 'books_page' %}active{% endif %}">Books</a></li>
+            <li><a href="{{ url_for('books_page') }}" class="{% if request.endpoint in ('books_page', 'book_detail_page') %}active{% endif %}">Books</a></li>
+            <li><a href="{{ url_for('libraries_page') }}" class="{% if request.endpoint in ('libraries_page', 'library_detail_page') %}active{% endif %}">Libraries</a></li>
             <li><a href="{{ url_for('donate_page') }}" class="{% if request.endpoint == 'donate_page' %}active{% endif %}">Donate</a></li>
             <li><a href="{{ url_for('exchange_page') }}" class="{% if request.endpoint in ('exchange_page', 'exchange_thread_page') %}active{% endif %}">Exchange</a></li>
             <li><a href="{{ url_for('about_page') }}" class="{% if request.endpoint == 'about_page' %}active{% endif %}">About</a></li>
@@ -83,6 +84,7 @@
           <ul class="footer-links">
             <li><a href="{{ url_for('index') }}">Home</a></li>
             <li><a href="{{ url_for('books_page') }}">Books</a></li>
+            <li><a href="{{ url_for('libraries_page') }}">Libraries</a></li>
             <li><a href="{{ url_for('about_page') }}">About</a></li>
             <li><a href="{{ url_for('contact_page') }}">Contact</a></li>
             <li><a href="{{ url_for('librarian.login') }}">Librarian Portal</a></li>

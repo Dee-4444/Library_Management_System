@@ -1,9 +1,12 @@
-"""Shared validation, security, CSRF, and image upload utilities."""
+"""Shared validation, security, CSRF, rate limiting, branch authorization, and image upload utilities."""
 
 import os
 import re
 import secrets
+import threading
+import time
 import uuid
+from collections import defaultdict
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -55,6 +58,66 @@ def validate_indian_phone(raw_phone):
     return True, phone
 
 
+def validate_isbn(raw_isbn):
+    """Validate ISBN-10 or ISBN-13 with checksum verification.
+    Empty ISBN is permitted when optional; non-empty must be valid ISBN-10 or ISBN-13.
+    Returns (is_valid: bool, normalized_isbn: str, error_message: str).
+    """
+    raw = (raw_isbn or "").strip()
+    if not raw:
+        return True, "", ""
+    cleaned = re.sub(r"[\s\-]", "", raw).upper()
+    if len(cleaned) == 10:
+        if not re.match(r"^\d{9}[\dX]$", cleaned):
+            return False, cleaned, "ISBN-10 must contain 9 digits followed by a digit or X."
+        total = 0
+        for idx, ch in enumerate(cleaned):
+            val = 10 if ch == "X" else int(ch)
+            total += (10 - idx) * val
+        if total % 11 != 0:
+            return False, cleaned, "Invalid ISBN-10 checksum."
+        return True, cleaned, ""
+    if len(cleaned) == 13:
+        if not re.match(r"^\d{13}$", cleaned):
+            return False, cleaned, "ISBN-13 must contain exactly 13 digits."
+        total = 0
+        for idx, ch in enumerate(cleaned[:12]):
+            weight = 1 if idx % 2 == 0 else 3
+            total += int(ch) * weight
+        check_digit = (10 - (total % 10)) % 10
+        if check_digit != int(cleaned[12]):
+            return False, cleaned, "Invalid ISBN-13 checksum."
+        return True, cleaned, ""
+    return False, cleaned, "ISBN must be 10 or 13 characters (excluding hyphens)."
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe in-memory sliding window rate limiter for sensitive endpoints."""
+
+    def __init__(self):
+        self._hits = defaultdict(list)
+        self._lock = threading.Lock()
+
+    def is_allowed(self, key, limit=15, window_seconds=60):
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            entries = [ts for ts in self._hits[key] if ts > cutoff]
+            if len(entries) >= limit:
+                self._hits[key] = entries
+                return False
+            entries.append(now)
+            self._hits[key] = entries
+            return True
+
+    def reset(self):
+        with self._lock:
+            self._hits.clear()
+
+
+rate_limiter = SlidingWindowRateLimiter()
+
+
 def get_csrf_token():
     """Return or create the per-session CSRF token."""
     if "_csrf_token" not in session:
@@ -89,7 +152,6 @@ def save_uploaded_cover(file_storage):
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         return None, "Cover image must be a JPG, JPEG, PNG, or WEBP file."
 
-    # Check size safely
     stream = file_storage.stream
     stream.seek(0, os.SEEK_END)
     size = stream.tell()
@@ -99,10 +161,13 @@ def save_uploaded_cover(file_storage):
     if size == 0:
         return None, "Uploaded image file is empty."
 
-    # Verify actual image bytes with Pillow
     try:
         img = Image.open(stream)
         img.verify()
+        stream.seek(0)
+        # Re-verify dimensions to reject decompression bombs
+        img2 = Image.open(stream)
+        img2.load()
         stream.seek(0)
     except Exception:
         return None, "Uploaded file is not a valid image."
@@ -128,7 +193,8 @@ def get_current_user():
     conn = get_db()
     row = conn.execute(
         """
-        SELECT id, full_name, email, neighborhood, phone, role, is_active, created_at
+        SELECT id, full_name, email, neighborhood, phone, role, is_active,
+               preferred_library_id, is_super_admin, created_at, updated_at
         FROM users WHERE id = ?
         """,
         (user_id,),
@@ -138,6 +204,54 @@ def get_current_user():
         session.pop("user_id", None)
         return None
     return dict(row)
+
+
+def get_librarian_branch_ids(conn, user):
+    """Return None if librarian is head/super-admin (all branches), else list of assigned library IDs."""
+    if not user or user.get("role") != "librarian":
+        return []
+    if user.get("is_super_admin"):
+        return None
+    rows = conn.execute(
+        "SELECT library_id FROM librarian_branches WHERE user_id = ? ORDER BY is_primary DESC, library_id ASC",
+        (user["id"],),
+    ).fetchall()
+    return [r["library_id"] for r in rows]
+
+
+def librarian_can_access_branch(conn, user, library_id):
+    """Return True if librarian is authorized for the given library branch."""
+    if not user or user.get("role") != "librarian":
+        return False
+    if user.get("is_super_admin"):
+        return True
+    if not library_id:
+        return False
+    branch_ids = get_librarian_branch_ids(conn, user)
+    return int(library_id) in (branch_ids or [])
+
+
+def get_library_policies(conn):
+    """Fetch typed borrowing and reservation policy values from library_settings."""
+    rows = conn.execute("SELECT key, value FROM library_settings").fetchall()
+    raw = {r["key"]: r["value"] for r in rows}
+
+    def _int_val(key, default, minimum=1, maximum=365):
+        try:
+            val = int(raw.get(key, default))
+            return max(minimum, min(val, maximum))
+        except (TypeError, ValueError):
+            return default
+
+    return {
+        "library_name": raw.get("library_name", "Digital Public Library and Book Exchange System"),
+        "loan_period_days": _int_val("loan_period_days", 14, 1, 90),
+        "max_reservations_per_user": _int_val("max_reservations_per_user", 5, 1, 50),
+        "max_active_loans_per_user": _int_val("max_active_loans_per_user", 5, 1, 50),
+        "reservation_expiry_days": _int_val("reservation_expiry_days", 3, 1, 30),
+        "max_renewals": _int_val("max_renewals", 2, 0, 10),
+        "exchange_meeting_note": raw.get("exchange_meeting_note", "Neighborhood Commons"),
+    }
 
 
 def login_required(fn):
@@ -192,34 +306,42 @@ def log_activity(conn, actor_user, action, target_type="", target_id=None, detai
 
 
 def create_notification(conn, user_id, title, body, link=""):
-    """Create a user notification inside an existing transaction."""
+    """Create a persistent user notification inside an existing transaction."""
     if not user_id:
         return
     conn.execute(
         """
-        INSERT INTO notifications (user_id, title, body, link, is_read, created_at)
-        VALUES (?, ?, ?, ?, 0, ?)
+        INSERT INTO notifications (user_id, title, body, message, link, is_read, created_at)
+        VALUES (?, ?, ?, ?, ?, 0, ?)
         """,
-        (user_id, title, body, link, utc_now_iso()),
+        (user_id, title, body, body, link, utc_now_iso()),
     )
 
 
 def get_active_categories(conn):
-    """Return active category names ordered alphabetically (core & custom)."""
+    """Return active category dictionaries ordered alphabetically."""
     rows = conn.execute(
-        "SELECT id, name, is_active FROM categories WHERE is_active = 1 ORDER BY name ASC"
+        "SELECT id, name, description, is_active FROM categories WHERE is_active = 1 ORDER BY name ASC"
     ).fetchall()
     return [dict(r) for r in rows]
 
 
 def parse_iso_date(value):
-    """Parse an ISO timestamp safely for overdue comparisons."""
+    """Parse an ISO timestamp safely as timezone-aware UTC datetime."""
     if not value:
         return None
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        return dt
+        return dt.astimezone(timezone.utc)
     except ValueError:
         return None
+
+
+def format_readable_date(value):
+    """Format an ISO timestamp into a clean readable local/UTC display string."""
+    dt = parse_iso_date(value)
+    if not dt:
+        return value or "N/A"
+    return dt.astimezone().strftime("%b %d, %Y")

@@ -1,0 +1,22 @@
+services:
+  library-web:
+    build: .
+    container_name: digital-public-library
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: "production"
+      SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY in .env or shell environment}"
+      DATABASE_PATH: "/data/library.db"
+      FLASK_DEBUG: "false"
+      SEMANTIC_SEARCH_ENABLED: "${SEMANTIC_SEARCH_ENABLED:-auto}"
+      SEMANTIC_MODEL_NAME: "${SEMANTIC_MODEL_NAME:-all-MiniLM-L6-v2}"
+      OPENLIBRARY_API_ENABLED: "${OPENLIBRARY_API_ENABLED:-false}"
+    volumes:
+      - library_data:/data
+      - library_uploads:/app/static/uploads
+    restart: unless-stopped
+
+volumes:
+  library_data:
+  library_uploads:

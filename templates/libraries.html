@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Participating Libraries | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>Participating Library Branches</h1>
+      <p>Browse neighborhood reading halls, inspect branch hours and contact details, and filter our catalog by location.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container">
+      <div class="alert alert-info" style="margin-bottom: 24px;">
+        <strong>Sample Test Locations:</strong> Participating branches below are clearly marked sample data for local development and testing. Administrators can add or update real branches in the Librarian Portal.
+      </div>
+
+      <div class="two-col-layout" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));">
+        {% for lib in libraries %}
+          <article class="vintage-panel">
+            <div class="vintage-panel-inner">
+              <div style="display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 8px;">
+                <h2 style="font-size: 1.45rem; color: var(--mahogany); margin: 0;">{{ lib.name }}</h2>
+                {% if lib.is_sample %}
+                  <span class="status-badge status-exchange-pending">Sample Data</span>
+                {% endif %}
+              </div>
+              <p style="font-size: 0.9rem; color: var(--ink-muted); margin-bottom: 12px;">{{ lib.description }}</p>
+              <ul class="ledger-list" style="margin-bottom: 16px;">
+                <li class="ledger-item">
+                  <strong>Address:</strong> {{ lib.address }}, {{ lib.city }}, {{ lib.state }} {{ lib.postal_code }}
+                </li>
+                <li class="ledger-item">
+                  <strong>Hours:</strong> {{ lib.opening_hours or 'Check with branch' }}
+                </li>
+                <li class="ledger-item">
+                  <strong>Contact:</strong> {{ lib.contact_phone }} &bull; {{ lib.email }}
+                </li>
+                <li class="ledger-item">
+                  <strong>Holdings:</strong> {{ lib.distinct_titles or 0 }} titles &bull; {{ lib.available_copies or 0 }} of {{ lib.total_copies or 0 }} copies available
+                </li>
+              </ul>
+              <div class="modal-actions-row">
+                <a href="{{ url_for('library_detail_page', library_id=lib.id) }}" class="btn btn-primary btn-sm">Browse Branch Shelf</a>
+                <a href="{{ url_for('books_page', library_id=lib.id) }}" class="btn btn-secondary btn-sm">Filter Catalog</a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

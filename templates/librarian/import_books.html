@@ -1,0 +1,82 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Bulk Import | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Catalogue Bulk Import (CSV / JSON)</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">
+    Import multiple titles with ISBN validation, duplicate detection, structured discovery metadata, and initial physical copies.
+  </p>
+
+  <div class="two-col-layout" style="margin-bottom: 28px;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Upload or Paste Records</h2>
+        <form method="POST" action="{{ url_for('librarian.import_books') }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-group">
+            <label class="form-label" for="imp-fmt">Format</label>
+            <select class="form-control" id="imp-fmt" name="format">
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="imp-branch">Target Branch for Initial Copies</label>
+            <select class="form-control" id="imp-branch" name="library_id">
+              {% for br in auth_branches %}
+                <option value="{{ br.id }}">{{ br.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="imp-copies">Default Copies per Imported Title</label>
+            <input class="form-control" type="number" id="imp-copies" name="copies_per_title" value="1" min="1" max="20">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="imp-file">Upload CSV or JSON File</label>
+            <input class="form-control" type="file" id="imp-file" name="import_file" accept=".csv,.json">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="imp-raw">Or Paste CSV / JSON Content</label>
+            <textarea class="form-control" id="imp-raw" name="raw_payload" rows="7" placeholder="title,author,category,isbn,description,themes,tropes"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Run Transactional Import</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Format Guide</h2>
+        <p style="font-size: 0.9rem;">Supported fields: <code>title</code>, <code>author</code>, <code>category</code>, <code>isbn</code>, <code>description</code>, <code>publisher</code>, <code>publication_year</code>, <code>language</code>, <code>tags</code>, <code>genres</code>, <code>themes</code>, <code>tropes</code>, <code>settings</code>, <code>character_traits</code>, <code>copies</code>.</p>
+        <pre style="background: #fffdf7; border: 1px solid var(--antique-wood); padding: 12px; overflow-x: auto; font-size: 0.8rem;">title,author,category,isbn,description,themes
+The Left Hand of Darkness,Ursula K. Le Guin,Science Fiction,9780441478125,An envoy navigates winter diplomacy on Gethen.,political intrigue</pre>
+      </div>
+    </div>
+  </div>
+
+  {% if summary %}
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Import Summary</h2>
+        <p>
+          <strong>Processed:</strong> {{ summary.total_rows }} &bull;
+          <strong>Created:</strong> {{ summary.created_count }} &bull;
+          <strong>Duplicates Skipped:</strong> {{ summary.skipped_count }} &bull;
+          <strong>Errors:</strong> {{ summary.error_count }}
+        </p>
+        {% if summary.errors %}
+          <h3>Validation Errors</h3>
+          <ul class="ledger-list">
+            {% for err in summary.errors %}
+              <li class="ledger-item" style="border-left-color: #8b3228;">
+                Row {{ err.row }}{% if err.title %} ({{ err.title }}){% endif %}: {{ err.error }}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

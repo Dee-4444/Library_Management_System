@@ -4,24 +4,50 @@
 
 {% block librarian_content %}
   <h1 style="font-size: 2.2rem; color: var(--mahogany); margin-bottom: 6px;">Library Overview Dashboard</h1>
-  <p style="color: var(--ink-muted); margin-bottom: 20px;">Live catalog, lending, exchange, and membership statistics.</p>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">
+    Live multi-branch holdings, physical copy circulation, reservations, exchanges, donations, and reader statistics.
+  </p>
 
   <div class="stats-row">
     <div class="stat-box">
+      <div class="stat-number">{{ stats.total_users }}</div>
+      <div class="stat-label">Registered Readers</div>
+    </div>
+    <div class="stat-box">
       <div class="stat-number">{{ stats.total_books }}</div>
-      <div class="stat-label">Total Books</div>
+      <div class="stat-label">Catalog Titles</div>
     </div>
     <div class="stat-box">
-      <div class="stat-number">{{ stats.available_books }}</div>
-      <div class="stat-label">Available Books</div>
+      <div class="stat-number">{{ stats.total_copies }}</div>
+      <div class="stat-label">Total Physical Copies</div>
     </div>
     <div class="stat-box">
-      <div class="stat-number">{{ stats.reserved_books }}</div>
-      <div class="stat-label">Reserved Books</div>
+      <div class="stat-number">{{ stats.available_copies }}</div>
+      <div class="stat-label">Available Copies</div>
     </div>
     <div class="stat-box">
-      <div class="stat-number">{{ stats.borrowed_books }}</div>
-      <div class="stat-label">Borrowed / Checked Out</div>
+      <div class="stat-number">{{ stats.reserved_copies }}</div>
+      <div class="stat-label">Reserved Copies</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.borrowed_copies }}</div>
+      <div class="stat-label">Borrowed Copies</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number" style="{% if stats.overdue_books > 0 %}color: #8b3228;{% endif %}">{{ stats.overdue_books }}</div>
+      <div class="stat-label">Overdue Loans</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.active_reservations }}</div>
+      <div class="stat-label">Active Reservations</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.completed_exchanges }}</div>
+      <div class="stat-label">Completed Exchanges</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.total_donations }}</div>
+      <div class="stat-label">Total Donations</div>
     </div>
     <div class="stat-box">
       <div class="stat-number">{{ stats.active_exchanges }}</div>
@@ -31,13 +57,41 @@
       <div class="stat-number">{{ stats.pending_exchange_requests }}</div>
       <div class="stat-label">Pending Exchange Requests</div>
     </div>
-    <div class="stat-box">
-      <div class="stat-number">{{ stats.total_users }}</div>
-      <div class="stat-label">Registered Readers</div>
-    </div>
-    <div class="stat-box">
-      <div class="stat-number" style="{% if stats.overdue_books > 0 %}color: #8b3228;{% endif %}">{{ stats.overdue_books }}</div>
-      <div class="stat-label">Overdue Books</div>
+  </div>
+
+  <!-- Branch Utilization Summary -->
+  <div class="vintage-panel" style="margin-bottom: 28px;">
+    <div class="vintage-panel-inner">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin: 0;">Branch Inventory Overview</h2>
+        <a href="{{ url_for('librarian.inventory') }}" class="btn btn-secondary btn-sm">Manage Branch Inventory</a>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Branch</th>
+              <th>Titles</th>
+              <th>Total Copies</th>
+              <th>Available</th>
+              <th>Reserved</th>
+              <th>Borrowed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for br in branch_summary %}
+              <tr>
+                <td><strong>{{ br.name }}</strong></td>
+                <td>{{ br.distinct_titles or 0 }}</td>
+                <td>{{ br.total_copies or 0 }}</td>
+                <td>{{ br.available_copies or 0 }}</td>
+                <td>{{ br.reserved_copies or 0 }}</td>
+                <td>{{ br.borrowed_copies or 0 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -52,7 +106,10 @@
           {% for r in pending_reservations %}
             <li class="ledger-item">
               <h3>{{ r.title }}</h3>
-              <p class="ledger-meta">By {{ r.author }} &bull; Held for <strong>{{ r.reserved_by_name or 'Reader' }}</strong></p>
+              <p class="ledger-meta">
+                By {{ r.author }} &bull; Held for <strong>{{ r.reserved_by_name or 'Reader' }}</strong><br>
+                Branch: {{ r.library_name }} &bull; Copy: <code>{{ r.accession_number }}</code>
+              </p>
               <a href="{{ url_for('librarian.reservations') }}" class="book-view-link">Approve or Reject &rarr;</a>
             </li>
           {% else %}

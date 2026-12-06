@@ -4,15 +4,20 @@ import os
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from app import create_app
 from database import CORE_CATEGORIES
+
+TEST_SECRET_KEY = "test-only-secret-key"
 
 
 class LibraryAppTestCase(unittest.TestCase):
     def setUp(self):
         self.db_fd, self.db_path = tempfile.mkstemp(suffix=".db")
-        self.app = create_app({"TESTING": True, "DATABASE": self.db_path})
+        self.app = create_app(
+            {"TESTING": True, "DATABASE": self.db_path, "SECRET_KEY": TEST_SECRET_KEY}
+        )
         self.client = self.app.test_client()
 
     def tearDown(self):
@@ -39,6 +44,25 @@ class LibraryAppTestCase(unittest.TestCase):
         body = dict(data)
         body["csrf_token"] = token
         return c.post(url, data=body)
+
+    def test_production_startup_requires_secret_key(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = os.path.join(temp_dir, "library.db")
+            with patch.dict(os.environ, {"APP_ENV": "production"}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, "SECRET_KEY must be configured"):
+                    create_app({"DATABASE": db_path})
+            self.assertFalse(os.path.exists(db_path))
+
+    def test_production_startup_accepts_configured_secret_key(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = os.path.join(temp_dir, "library.db")
+            with patch.dict(
+                os.environ,
+                {"APP_ENV": "production", "SECRET_KEY": TEST_SECRET_KEY},
+                clear=True,
+            ):
+                app = create_app({"DATABASE": db_path})
+            self.assertEqual(app.config["SECRET_KEY"], TEST_SECRET_KEY)
 
     def test_all_pages_and_updated_images(self):
         for route in ["/", "/books", "/donate", "/exchange", "/about", "/contact", "/login", "/signup", "/account", "/librarian/login"]:

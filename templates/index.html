@@ -14,12 +14,12 @@
         </p>
 
         <form class="hero-search-form" id="hero-search-form" role="search" aria-label="Search library books">
-          <label for="hero-search-input" class="sr-only">Search by title, author, or category</label>
+          <label for="hero-search-input" class="sr-only">Search by title, author, genre, or natural description</label>
           <input
             type="search"
             id="hero-search-input"
             class="hero-search-input"
-            placeholder="Search by book title, author, or category..."
+            placeholder="Search titles, authors, typos, or e.g. 'dark fantasy with betrayal'..."
             autocomplete="off"
           >
           <button type="submit" class="hero-search-btn">Search</button>
@@ -28,9 +28,10 @@
         <div class="hero-search-hints">
           <span>Try:</span>
           <button type="button" class="hint-chip" data-search-hint="Jane Austen">Jane Austen</button>
-          <button type="button" class="hint-chip" data-search-hint="Classic">Classic</button>
-          <button type="button" class="hint-chip" data-search-hint="1984">1984</button>
-          <button type="button" class="hint-chip" data-search-hint="Science">Science</button>
+          <button type="button" class="hint-chip" data-search-hint="the hobit">the hobit</button>
+          <button type="button" class="hint-chip" data-search-hint="Mystery novels without romance">Mystery without romance</button>
+          <button type="button" class="hint-chip" data-search-hint="Dark fantasy with political intrigue and betrayal">Dark fantasy &amp; intrigue</button>
+          <button type="button" class="hint-chip" data-search-hint="Books about artificial intelligence and consciousness">AI &amp; consciousness</button>
         </div>
       </div>
 

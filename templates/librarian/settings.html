@@ -23,7 +23,19 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="set-max">Max Active Reservations Per Reader</label>
-            <input class="form-control" type="number" id="set-max" name="max_reservations_per_user" value="{{ settings.get('max_reservations_per_user', '5') }}" min="1" max="20">
+            <input class="form-control" type="number" id="set-max" name="max_reservations_per_user" value="{{ settings.get('max_reservations_per_user', '5') }}" min="1" max="50">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-max-loans">Max Active Loans Per Reader</label>
+            <input class="form-control" type="number" id="set-max-loans" name="max_active_loans_per_user" value="{{ settings.get('max_active_loans_per_user', '5') }}" min="1" max="50">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-exp-days">Reservation Hold Expiry (Days)</label>
+            <input class="form-control" type="number" id="set-exp-days" name="reservation_expiry_days" value="{{ settings.get('reservation_expiry_days', '3') }}" min="1" max="30">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-renewals">Max Renewals Per Loan</label>
+            <input class="form-control" type="number" id="set-renewals" name="max_renewals" value="{{ settings.get('max_renewals', '2') }}" min="0" max="10">
           </div>
           <div class="form-group">
             <label class="form-label" for="set-meetup">Default Community Meetup Location</label>

@@ -22,8 +22,9 @@
         <nav class="account-section-nav" aria-label="Account sections">
           <a href="#profile">My Profile</a>
           <a href="#notifications">Notifications ({{ unread_notifications_count }})</a>
-          <a href="#reservations">My Reservations ({{ reserved_books|length }})</a>
+          <a href="#reservations">My Reservations ({{ active_reservations|length or reserved_books|length }})</a>
           <a href="#borrowed">Currently Borrowed ({{ currently_borrowed|length }})</a>
+          <a href="#history">Borrowing History ({{ borrowing_history|length }})</a>
           <a href="#my-offers">My Exchange Offers ({{ my_offers|length }})</a>
           <a href="#exchange-received">Requests Received ({{ requests_received|length }})</a>
           <a href="#exchange-sent">Requests Sent ({{ requests_sent|length }})</a>
@@ -54,6 +55,15 @@
                 <div class="form-group">
                   <label class="form-label" for="prof-neighborhood">Neighborhood / Reading Group</label>
                   <input class="form-control" type="text" id="prof-neighborhood" name="neighborhood" value="{{ user.neighborhood }}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="prof-preferred-library">Preferred Library Branch</label>
+                  <select class="form-control" id="prof-preferred-library" name="preferred_library_id">
+                    <option value="">No preference (any branch)</option>
+                    {% for lib in libraries %}
+                      <option value="{{ lib.id }}" {% if user.preferred_library_id == lib.id %}selected{% endif %}>{{ lib.name }}</option>
+                    {% endfor %}
+                  </select>
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="prof-phone">Indian Mobile (+91XXXXXXXXXX)</label>
@@ -101,6 +111,26 @@
       <div class="vintage-panel" id="reservations" style="margin-bottom: 28px;">
         <div class="vintage-panel-inner">
           <h2 style="font-size: 1.75rem; color: var(--mahogany); margin-bottom: 14px;">My Reservations</h2>
+          {% if active_reservations %}
+            <ul class="ledger-list" style="margin-bottom: 18px;">
+              {% for ar in active_reservations %}
+                <li class="ledger-item" data-reservation-row-id="{{ ar.id }}">
+                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                      <strong><a href="{{ url_for('book_detail_page', book_id=ar.book_id) }}" style="text-decoration: underline;">{{ ar.title }}</a></strong> by {{ ar.author }}
+                      <div class="ledger-meta">
+                        Branch: <strong>{{ ar.library_name }}</strong> &bull; Copy: <code>{{ ar.accession_number }}</code> &bull; Expires: {{ ar.expiry_date[:10] }}
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                      <span class="status-badge status-reserved">Active Hold</span>
+                      <button type="button" class="btn btn-danger-outline btn-sm js-cancel-reservation-id" data-reservation-id="{{ ar.id }}" data-book-id="{{ ar.book_id }}">Cancel Hold</button>
+                    </div>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
           <div class="catalog-grid" id="account-reservations-grid">
             {% for book in reserved_books %}
               <article class="book-card book-card-catalog" data-account-book-id="{{ book.id }}">
@@ -144,18 +174,53 @@
                 <li class="ledger-item">
                   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                     <div>
-                      <strong>{{ b.book_title }}</strong> by {{ b.book_author }}
-                      <div class="ledger-meta">Checked out: {{ b.checkout_date[:10] if b.checkout_date else 'N/A' }} &bull; Due date: {{ b.due_date[:10] if b.due_date else 'N/A' }}</div>
+                      <strong><a href="{{ url_for('book_detail_page', book_id=b.book_id) }}" style="text-decoration: underline;">{{ b.book_title }}</a></strong> by {{ b.book_author }}
+                      <div class="ledger-meta">
+                        Branch: <strong>{{ b.library_name or 'Main Branch' }}</strong>{% if b.accession_number %} &bull; Copy: <code>{{ b.accession_number }}</code>{% endif %} &bull;
+                        Checked out: {{ b.checkout_date[:10] if b.checkout_date else 'N/A' }} &bull; Due date: <strong>{{ b.due_date[:10] if b.due_date else 'N/A' }}</strong>
+                        {% if b.renewal_count %} &bull; Renewals: {{ b.renewal_count }}/{{ policies.max_renewals }}{% endif %}
+                      </div>
                     </div>
-                    {% if b.is_overdue %}
-                      <span class="status-badge status-borrowed">Overdue &mdash; Please Return</span>
-                    {% else %}
-                      <span class="status-badge status-reserved">Borrowed</span>
-                    {% endif %}
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                      {% if b.is_overdue %}
+                        <span class="status-badge status-borrowed">Overdue &mdash; Please Return</span>
+                      {% else %}
+                        <span class="status-badge status-reserved">Borrowed</span>
+                      {% endif %}
+                      {% if b.can_renew %}
+                        <button type="button" class="btn btn-secondary btn-sm js-renew-borrowing" data-borrowing-id="{{ b.id }}">Renew Loan</button>
+                      {% endif %}
+                    </div>
                   </div>
                 </li>
               {% else %}
                 <li class="ledger-item">You have no books currently checked out.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <!-- Borrowing History -->
+        <div class="vintage-panel" id="history" style="margin-bottom: 28px;">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.7rem; color: var(--mahogany); margin-bottom: 12px;">Borrowing History</h2>
+            <ul class="ledger-list">
+              {% for h in borrowing_history %}
+                <li class="ledger-item">
+                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <div>
+                      <strong>{{ h.book_title }}</strong> by {{ h.book_author }}
+                      <div class="ledger-meta">
+                        Branch: {{ h.library_name or 'Main Branch' }}{% if h.accession_number %} ({{ h.accession_number }}){% endif %} &bull;
+                        Checked out: {{ h.checkout_date[:10] if h.checkout_date else '—' }} &bull;
+                        Returned: {{ h.returned_at[:10] if h.returned_at else '—' }}
+                      </div>
+                    </div>
+                    <span class="status-badge">{{ h.status }}</span>
+                  </div>
+                </li>
+              {% else %}
+                <li class="ledger-item">No past borrowing records yet.</li>
               {% endfor %}
             </ul>
           </div>

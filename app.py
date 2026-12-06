@@ -1,7 +1,7 @@
 """Flask application for the Digital Public Library and Book Exchange System."""
 
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import (
     Flask,
     abort,
@@ -14,8 +14,27 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from database import CANONICAL_AVAILABILITIES, DB_PATH, init_db
 from librarian_routes import librarian_bp
+from search.search_service import search_books
+from services.borrowing_service import (
+    BorrowingError,
+    cancel_reservation,
+    expire_stale_reservations,
+    renew_borrowing,
+    reserve_book_copy,
+)
+from services.inventory_service import (
+    add_book_copies,
+    get_all_libraries,
+    get_book_branch_availability,
+    get_book_copies_map,
+    get_library_by_id,
+)
 from utils import (
     COVER_THEMES,
     EMAIL_REGEX,
@@ -24,9 +43,11 @@ from utils import (
     get_csrf_token,
     get_current_user,
     get_db,
+    get_library_policies,
     log_activity,
     login_required,
     parse_iso_date,
+    rate_limiter,
     save_uploaded_cover,
     utc_now_iso,
     validate_indian_phone,
@@ -37,17 +58,38 @@ from utils import (
 def create_app(test_config=None):
     """Application factory for creating and configuring the Flask app."""
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = os.environ.get(
-        "LIBRARY_SECRET_KEY", "vintage-community-library-secret-2026"
-    )
-    app.config["DATABASE"] = DB_PATH
+
+    app.config["APP_ENV"] = os.environ.get("APP_ENV", "development").strip().lower()
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
+    app.config["DATABASE"] = os.environ.get("DATABASE_PATH") or DB_PATH
     app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = (
+        os.environ.get("SESSION_COOKIE_SECURE", "false").strip().lower() in ("1", "true", "yes")
+    )
 
     if test_config:
         app.config.update(test_config)
 
+    secret_key = app.config.get("SECRET_KEY")
+    if app.config["APP_ENV"] == "production" and (
+        not isinstance(secret_key, str) or not secret_key.strip()
+    ):
+        raise RuntimeError(
+            "SECRET_KEY must be configured before starting the application in production."
+        )
+
     init_db(app.config["DATABASE"])
     app.register_blueprint(librarian_bp)
+
+    def _check_rate_limit(bucket, limit=15, window=60):
+        if app.config.get("TESTING") and not app.config.get("RATE_LIMIT_IN_TESTS"):
+            return True
+        if app.config.get("RATE_LIMIT_DISABLED"):
+            return True
+        ip = request.remote_addr or "local"
+        return rate_limiter.is_allowed(f"{bucket}:{ip}", limit=limit, window_seconds=window)
 
     def get_visitor_token():
         """Ensure every browser session has a stable token for guest reservations."""
@@ -64,13 +106,23 @@ def create_app(test_config=None):
             return f"user:{user['id']}", user["full_name"]
         return get_visitor_token(), "Community Reader"
 
-    def serialize_book(row, actor_id):
-        """Convert a database book row into a JSON-safe dictionary with ownership flags."""
+    def serialize_book(row, actor_id, branch_list=None, metadata=None):
+        """Convert a database book row into a JSON-safe dictionary with branch & metadata fields."""
         book = dict(row)
+        if metadata:
+            for k in ("genres", "subgenres", "themes", "tropes", "settings", "character_traits"):
+                book[k] = metadata.get(k, book.get(k, ""))
+        branches = branch_list if branch_list is not None else []
+        total_copies = sum(b.get("total_copies") or 0 for b in branches)
+        available_copies = sum(b.get("available_copies") or 0 for b in branches)
+
+        book["branch_availability"] = branches
+        book["total_copies"] = total_copies
+        book["available_copies"] = available_copies
         book["is_reserved_by_me"] = (
-            book["availability"] == "Reserved" and book["reserved_by"] == actor_id
+            book["availability"] == "Reserved" and book.get("reserved_by") == actor_id
         )
-        book["can_reserve"] = book["availability"] == "Available"
+        book["can_reserve"] = (available_copies > 0) or (book["availability"] == "Available")
         book["tags_list"] = [t.strip() for t in (book.get("tags") or "").split(",") if t.strip()]
         return book
 
@@ -98,10 +150,11 @@ def create_app(test_config=None):
 
     @app.context_processor
     def inject_globals():
-        """Make current user, CSRF token, categories, and notifications available to templates."""
+        """Make current user, CSRF token, categories, libraries, and notifications available to templates."""
         user = get_current_user()
         conn = get_db()
         cats = [c["name"] for c in get_active_categories(conn)]
+        libs = get_all_libraries(conn, active_only=True)
         unread_count = 0
         if user:
             unread_count = conn.execute(
@@ -113,10 +166,44 @@ def create_app(test_config=None):
             "current_user": user,
             "csrf_token": get_csrf_token(),
             "active_categories": cats,
+            "active_libraries": libs,
             "canonical_availabilities": CANONICAL_AVAILABILITIES,
             "unread_notifications_count": unread_count,
             "current_year": datetime.now().year,
         }
+
+    # ------------------------------------------------------------------
+    # Error Handlers
+    # ------------------------------------------------------------------
+
+    def _error_response(code, title, message):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": message, "status": code}), code
+        return render_template("error.html", code=code, title=title, message=message), code
+
+    @app.errorhandler(400)
+    def handle_400(err):
+        return _error_response(400, "Bad Request", "The submitted request could not be processed.")
+
+    @app.errorhandler(403)
+    def handle_403(err):
+        return _error_response(403, "Access Denied", "You do not have permission to view or perform this action.")
+
+    @app.errorhandler(404)
+    def handle_404(err):
+        return _error_response(404, "Page Not Found", "The requested catalog record or page could not be found.")
+
+    @app.errorhandler(413)
+    def handle_413(err):
+        return _error_response(413, "File Too Large", "Uploaded file exceeds the maximum allowed size limit (4 MB).")
+
+    @app.errorhandler(429)
+    def handle_429(err):
+        return _error_response(429, "Too Many Requests", "Too many attempts. Please wait a moment before trying again.")
+
+    @app.errorhandler(500)
+    def handle_500(err):
+        return _error_response(500, "Server Error", "An unexpected internal error occurred. Please try again.")
 
     # ------------------------------------------------------------------
     # Public & Reader Page Routes
@@ -126,12 +213,23 @@ def create_app(test_config=None):
     def index():
         actor_id, _ = get_actor_identifier()
         conn = get_db()
-        rows = conn.execute("SELECT * FROM books WHERE is_archived = 0 ORDER BY id ASC").fetchall()
+        expire_stale_reservations(conn)
+        conn.commit()
+        rows = conn.execute(
+            """
+            SELECT b.*, bm.genres, bm.subgenres, bm.themes, bm.tropes, bm.settings, bm.character_traits
+            FROM books b
+            LEFT JOIN book_metadata bm ON bm.book_id = b.id
+            WHERE b.is_archived = 0
+            ORDER BY b.id ASC
+            """
+        ).fetchall()
+        copies_map = get_book_copies_map(conn, [r["id"] for r in rows])
         conn.close()
-        books = [serialize_book(r, actor_id) for r in rows]
+        books = [serialize_book(r, actor_id, copies_map.get(r["id"], [])) for r in rows]
         browse_books = [b for b in books if b["shelf_section"] == "browse"]
         reserve_books = [b for b in books if b["shelf_section"] == "reserve_exchange"]
-        categories = sorted({b["category"] for b in books} | set())
+        categories = sorted({b["category"] for b in books})
         return render_template(
             "index.html",
             books=books,
@@ -146,29 +244,166 @@ def create_app(test_config=None):
         query = request.args.get("q", "").strip()
         category = request.args.get("category", "").strip()
         availability = request.args.get("availability", "").strip()
+        library_id = request.args.get("library_id", "").strip()
+        language = request.args.get("language", "").strip()
 
         conn = get_db()
-        rows = conn.execute("SELECT * FROM books WHERE is_archived = 0 ORDER BY id ASC").fetchall()
+        expire_stale_reservations(conn)
+        conn.commit()
+        rows = conn.execute(
+            """
+            SELECT b.*, bm.genres, bm.subgenres, bm.themes, bm.tropes, bm.settings, bm.character_traits
+            FROM books b
+            LEFT JOIN book_metadata bm ON bm.book_id = b.id
+            WHERE b.is_archived = 0
+            ORDER BY b.id ASC
+            """
+        ).fetchall()
+        copies_map = get_book_copies_map(conn, [r["id"] for r in rows])
         active_cats = [c["name"] for c in get_active_categories(conn)]
+        libraries = get_all_libraries(conn, active_only=True)
         conn.close()
 
-        all_books = [serialize_book(r, actor_id) for r in rows]
+        all_books = [serialize_book(r, actor_id, copies_map.get(r["id"], [])) for r in rows]
         all_categories = sorted(set(active_cats) | {b["category"] for b in all_books})
+        languages = sorted({b.get("language") or "English" for b in all_books})
 
         return render_template(
             "books.html",
             books=all_books,
             categories=all_categories,
+            libraries=libraries,
+            languages=languages,
             initial_query=query,
             initial_category=category,
             initial_availability=availability,
+            initial_library_id=library_id,
+            initial_language=language,
+        )
+
+    @app.route("/books/<int:book_id>")
+    def book_detail_page(book_id):
+        actor_id, _ = get_actor_identifier()
+        user = get_current_user()
+        conn = get_db()
+        expire_stale_reservations(conn)
+        conn.commit()
+        row = conn.execute(
+            """
+            SELECT b.*, bm.genres, bm.subgenres, bm.themes, bm.tropes, bm.settings, bm.character_traits
+            FROM books b
+            LEFT JOIN book_metadata bm ON bm.book_id = b.id
+            WHERE b.id = ? AND b.is_archived = 0
+            """,
+            (book_id,),
+        ).fetchone()
+        if not row:
+            conn.close()
+            abort(404)
+
+        branch_availability = get_book_branch_availability(conn, book_id)
+        copies = [
+            dict(c)
+            for c in conn.execute(
+                """
+                SELECT bc.*, l.name AS library_name
+                FROM book_copies bc
+                JOIN libraries l ON l.id = bc.library_id
+                WHERE bc.book_id = ? AND l.is_active = 1
+                ORDER BY l.id ASC, bc.id ASC
+                """,
+                (book_id,),
+            ).fetchall()
+        ]
+
+        my_reservation = None
+        if user:
+            my_res = conn.execute(
+                """
+                SELECT r.*, l.name AS library_name, bc.accession_number
+                FROM reservations r
+                JOIN libraries l ON l.id = r.library_id
+                JOIN book_copies bc ON bc.id = r.book_copy_id
+                WHERE r.book_id = ? AND r.user_id = ? AND r.reservation_status = 'Active'
+                ORDER BY r.id DESC LIMIT 1
+                """,
+                (book_id, user["id"]),
+            ).fetchone()
+            my_reservation = dict(my_res) if my_res else None
+        else:
+            my_res = conn.execute(
+                """
+                SELECT r.*, l.name AS library_name, bc.accession_number
+                FROM reservations r
+                JOIN libraries l ON l.id = r.library_id
+                JOIN book_copies bc ON bc.id = r.book_copy_id
+                WHERE r.book_id = ? AND r.borrower_key = ? AND r.reservation_status = 'Active'
+                ORDER BY r.id DESC LIMIT 1
+                """,
+                (book_id, actor_id),
+            ).fetchone()
+            my_reservation = dict(my_res) if my_res else None
+
+        conn.close()
+        book = serialize_book(row, actor_id, branch_availability)
+        return render_template(
+            "book_detail.html",
+            book=book,
+            branch_availability=branch_availability,
+            copies=copies,
+            my_reservation=my_reservation,
+        )
+
+    @app.route("/libraries")
+    def libraries_page():
+        conn = get_db()
+        libraries = get_all_libraries(conn, active_only=True)
+        conn.close()
+        return render_template("libraries.html", libraries=libraries)
+
+    @app.route("/libraries/<int:library_id>")
+    def library_detail_page(library_id):
+        actor_id, _ = get_actor_identifier()
+        conn = get_db()
+        library = get_library_by_id(conn, library_id)
+        if not library or not library["is_active"]:
+            conn.close()
+            abort(404)
+
+        rows = conn.execute(
+            """
+            SELECT b.*,
+                   COUNT(bc.id) AS branch_total_copies,
+                   SUM(CASE WHEN bc.copy_status = 'Available' THEN 1 ELSE 0 END) AS branch_available_copies,
+                   SUM(CASE WHEN bc.copy_status = 'Reserved' THEN 1 ELSE 0 END) AS branch_reserved_copies,
+                   SUM(CASE WHEN bc.copy_status = 'Borrowed / Checked Out' THEN 1 ELSE 0 END) AS branch_borrowed_copies
+            FROM books b
+            JOIN book_copies bc ON bc.book_id = b.id
+            WHERE bc.library_id = ? AND b.is_archived = 0
+            GROUP BY b.id
+            ORDER BY b.title ASC
+            """,
+            (library_id,),
+        ).fetchall()
+        conn.close()
+        branch_books = [dict(r) for r in rows]
+        return render_template(
+            "library_detail.html",
+            library=library,
+            branch_books=branch_books,
+            actor_id=actor_id,
         )
 
     @app.route("/donate")
     def donate_page():
         conn = get_db()
         donations = conn.execute(
-            "SELECT * FROM donations ORDER BY id DESC LIMIT 25"
+            """
+            SELECT d.*, l.name AS library_name
+            FROM donations d
+            LEFT JOIN libraries l ON l.id = d.library_id
+            ORDER BY d.id DESC LIMIT 25
+            """
         ).fetchall()
         conn.close()
         return render_template(
@@ -263,7 +498,6 @@ def create_app(test_config=None):
         offer_dict = dict(offer_row)
         contacts_unlocked = req_dict["status"] in ("Accepted", "Completed")
         if not contacts_unlocked:
-            # Hide phone numbers until request is accepted
             if not is_owner:
                 offer_dict["contact_phone"] = None
             if not is_requester:
@@ -284,9 +518,11 @@ def create_app(test_config=None):
         conn = get_db()
         stats = {
             "total_books": conn.execute("SELECT COUNT(*) FROM books WHERE is_archived = 0").fetchone()[0],
+            "total_copies": conn.execute("SELECT COUNT(*) FROM book_copies").fetchone()[0],
             "available_books": conn.execute(
-                "SELECT COUNT(*) FROM books WHERE is_archived = 0 AND availability = 'Available'"
+                "SELECT COUNT(*) FROM book_copies WHERE copy_status = 'Available'"
             ).fetchone()[0],
+            "total_libraries": conn.execute("SELECT COUNT(*) FROM libraries WHERE is_active = 1").fetchone()[0],
             "total_donations": conn.execute("SELECT COUNT(*) FROM donations").fetchone()[0],
             "total_exchanges": conn.execute("SELECT COUNT(*) FROM exchanges WHERE status = 'Completed'").fetchone()[0],
         }
@@ -295,7 +531,10 @@ def create_app(test_config=None):
 
     @app.route("/contact")
     def contact_page():
-        return render_template("contact.html")
+        conn = get_db()
+        libraries = get_all_libraries(conn, active_only=True)
+        conn.close()
+        return render_template("contact.html", libraries=libraries)
 
     @app.route("/login")
     def login_page():
@@ -317,13 +556,56 @@ def create_app(test_config=None):
         user = get_current_user()
         actor_id, _ = get_actor_identifier()
         conn = get_db()
+        expire_stale_reservations(conn)
+        conn.commit()
+        policies = get_library_policies(conn)
+        now_dt = datetime.now(timezone.utc)
 
-        reserved_rows = conn.execute(
-            "SELECT * FROM books WHERE is_archived = 0 AND availability = 'Reserved' AND reserved_by = ? ORDER BY reserved_at DESC",
-            (actor_id,),
-        ).fetchall()
+        if user:
+            active_res_rows = conn.execute(
+                """
+                SELECT r.*, b.title, b.author, b.category, b.cover_theme, b.cover_image,
+                       l.name AS library_name, bc.accession_number
+                FROM reservations r
+                JOIN books b ON b.id = r.book_id
+                JOIN libraries l ON l.id = r.library_id
+                JOIN book_copies bc ON bc.id = r.book_copy_id
+                WHERE (r.user_id = ? OR r.borrower_key = ?) AND r.reservation_status = 'Active'
+                ORDER BY r.reserved_at DESC
+                """,
+                (user["id"], actor_id),
+            ).fetchall()
+        else:
+            active_res_rows = conn.execute(
+                """
+                SELECT r.*, b.title, b.author, b.category, b.cover_theme, b.cover_image,
+                       l.name AS library_name, bc.accession_number
+                FROM reservations r
+                JOIN books b ON b.id = r.book_id
+                JOIN libraries l ON l.id = r.library_id
+                JOIN book_copies bc ON bc.id = r.book_copy_id
+                WHERE r.borrower_key = ? AND r.reservation_status = 'Active'
+                ORDER BY r.reserved_at DESC
+                """,
+                (actor_id,),
+            ).fetchall()
+
+        active_reservations = [dict(r) for r in active_res_rows]
+        reserved_book_ids = {r["book_id"] for r in active_reservations}
+        if reserved_book_ids:
+            placeholders = ",".join("?" for _ in reserved_book_ids)
+            reserved_rows = conn.execute(
+                f"SELECT * FROM books WHERE is_archived = 0 AND id IN ({placeholders}) ORDER BY id DESC",
+                tuple(reserved_book_ids),
+            ).fetchall()
+        else:
+            reserved_rows = conn.execute(
+                "SELECT * FROM books WHERE is_archived = 0 AND availability = 'Reserved' AND reserved_by = ? ORDER BY reserved_at DESC",
+                (actor_id,),
+            ).fetchall()
 
         currently_borrowed = []
+        borrowing_history = []
         my_offers = []
         requests_received = []
         requests_sent = []
@@ -336,9 +618,12 @@ def create_app(test_config=None):
             uid = user["id"]
             borrowed_rows = conn.execute(
                 """
-                SELECT br.*, b.title AS book_title, b.author AS book_author
+                SELECT br.*, b.title AS book_title, b.author AS book_author,
+                       l.name AS library_name, bc.accession_number
                 FROM borrowings br
                 JOIN books b ON b.id = br.book_id
+                LEFT JOIN libraries l ON l.id = br.library_id
+                LEFT JOIN book_copies bc ON bc.id = br.book_copy_id
                 WHERE br.user_id = ? AND br.status = 'Checked Out'
                 ORDER BY br.due_date ASC
                 """,
@@ -347,8 +632,28 @@ def create_app(test_config=None):
             for r in borrowed_rows:
                 item = dict(r)
                 due_dt = parse_iso_date(item["due_date"])
-                item["is_overdue"] = bool(due_dt and due_dt.timestamp() < datetime.now().timestamp())
+                item["is_overdue"] = bool(due_dt and due_dt < now_dt)
+                item["can_renew"] = (
+                    not item["is_overdue"] and (item.get("renewal_count") or 0) < policies["max_renewals"]
+                )
                 currently_borrowed.append(item)
+
+            borrowing_history = [
+                dict(r)
+                for r in conn.execute(
+                    """
+                    SELECT br.*, b.title AS book_title, b.author AS book_author,
+                           l.name AS library_name, bc.accession_number
+                    FROM borrowings br
+                    JOIN books b ON b.id = br.book_id
+                    LEFT JOIN libraries l ON l.id = br.library_id
+                    LEFT JOIN book_copies bc ON bc.id = br.book_copy_id
+                    WHERE br.user_id = ? AND br.status != 'Reserved'
+                    ORDER BY br.id DESC LIMIT 30
+                    """,
+                    (uid,),
+                ).fetchall()
+            ]
 
             my_offers = [
                 dict(r)
@@ -441,7 +746,7 @@ def create_app(test_config=None):
             notifications = [
                 dict(n)
                 for n in conn.execute(
-                    "SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 15",
+                    "SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 20",
                     (uid,),
                 ).fetchall()
             ]
@@ -451,12 +756,17 @@ def create_app(test_config=None):
                 for d in conn.execute("SELECT * FROM donations ORDER BY id DESC LIMIT 5").fetchall()
             ]
 
+        libraries = get_all_libraries(conn, active_only=True)
         conn.close()
         return render_template(
             "account.html",
             user=user,
+            libraries=libraries,
+            policies=policies,
+            active_reservations=active_reservations,
             reserved_books=[serialize_book(r, actor_id) for r in reserved_rows],
             currently_borrowed=currently_borrowed,
+            borrowing_history=borrowing_history,
             my_offers=my_offers,
             requests_received=requests_received,
             requests_sent=requests_sent,
@@ -467,48 +777,126 @@ def create_app(test_config=None):
         )
 
     # ------------------------------------------------------------------
-    # Book & Reservation APIs
+    # Search, Multi-Library, Book & Reservation APIs
     # ------------------------------------------------------------------
+
+    @app.route("/api/search", methods=["GET"])
+    def api_search():
+        actor_id, _ = get_actor_identifier()
+        q = request.args.get("q", "").strip()
+        filters = {
+            "category": request.args.get("category", "").strip(),
+            "genre": request.args.get("genre", "").strip(),
+            "author": request.args.get("author", "").strip(),
+            "language": request.args.get("language", "").strip(),
+            "availability": request.args.get("availability", "").strip(),
+            "library_id": request.args.get("library_id", "").strip(),
+            "themes": request.args.get("themes", "").strip(),
+            "tags": request.args.get("tags", "").strip(),
+        }
+        semantic_mode = request.args.get("semantic", "auto").strip().lower()
+        page = request.args.get("page", 1, type=int) or 1
+        per_page = request.args.get("per_page", 50, type=int) or 50
+
+        conn = get_db()
+        expire_stale_reservations(conn)
+        conn.commit()
+        result = search_books(
+            conn,
+            query=q,
+            filters=filters,
+            actor_id=actor_id,
+            semantic_mode=semantic_mode,
+            page=page,
+            per_page=per_page,
+        )
+        conn.close()
+        return jsonify(result)
+
+    @app.route("/api/libraries", methods=["GET"])
+    def api_list_libraries():
+        conn = get_db()
+        libs = get_all_libraries(conn, active_only=True)
+        conn.close()
+        return jsonify({"libraries": libs, "count": len(libs)})
+
+    @app.route("/api/libraries/<int:library_id>", methods=["GET"])
+    def api_get_library(library_id):
+        conn = get_db()
+        lib = get_library_by_id(conn, library_id)
+        if not lib or not lib["is_active"]:
+            conn.close()
+            return jsonify({"error": "Library branch not found."}), 404
+        copies = conn.execute(
+            """
+            SELECT b.id AS book_id, b.title, b.author, b.category, b.isbn,
+                   COUNT(bc.id) AS total_copies,
+                   SUM(CASE WHEN bc.copy_status = 'Available' THEN 1 ELSE 0 END) AS available_copies
+            FROM books b
+            JOIN book_copies bc ON bc.book_id = b.id
+            WHERE bc.library_id = ? AND b.is_archived = 0
+            GROUP BY b.id
+            ORDER BY b.title ASC
+            """,
+            (library_id,),
+        ).fetchall()
+        conn.close()
+        return jsonify({"library": lib, "inventory": [dict(c) for c in copies]})
 
     @app.route("/api/books", methods=["GET"])
     def api_list_books():
         actor_id, _ = get_actor_identifier()
-        q = request.args.get("q", "").strip().lower()
-        category = request.args.get("category", "").strip().lower()
-        availability = request.args.get("availability", "").strip().lower()
-        shelf = request.args.get("shelf", "").strip().lower()
+        q = request.args.get("q", "").strip()
+        filters = {
+            "category": request.args.get("category", "").strip(),
+            "genre": request.args.get("genre", "").strip(),
+            "author": request.args.get("author", "").strip(),
+            "language": request.args.get("language", "").strip(),
+            "availability": request.args.get("availability", "").strip(),
+            "library_id": request.args.get("library_id", "").strip(),
+            "shelf": request.args.get("shelf", "").strip(),
+            "themes": request.args.get("themes", "").strip(),
+            "tags": request.args.get("tags", "").strip(),
+        }
+        page = request.args.get("page", 1, type=int) or 1
+        per_page = request.args.get("per_page", 100, type=int) or 100
 
         conn = get_db()
-        rows = conn.execute("SELECT * FROM books WHERE is_archived = 0 ORDER BY id ASC").fetchall()
+        expire_stale_reservations(conn)
+        conn.commit()
+        res = search_books(
+            conn,
+            query=q,
+            filters=filters,
+            actor_id=actor_id,
+            semantic_mode="false",
+            page=page,
+            per_page=per_page,
+        )
         conn.close()
-
-        books = []
-        for row in rows:
-            item = serialize_book(row, actor_id)
-            if q:
-                haystack = f"{item['title']} {item['author']} {item['category']} {item.get('tags', '')}".lower()
-                if q not in haystack:
-                    continue
-            if category and category != "all" and item["category"].lower() != category:
-                continue
-            if availability and availability != "all":
-                if item["availability"].lower() != availability:
-                    continue
-            if shelf and item["shelf_section"].lower() != shelf:
-                continue
-            books.append(item)
-
-        return jsonify({"books": books, "count": len(books)})
+        return jsonify({"books": res["books"], "count": res["count"], "page": res["page"], "total_pages": res["total_pages"]})
 
     @app.route("/api/books/<int:book_id>", methods=["GET"])
     def api_get_book(book_id):
         actor_id, _ = get_actor_identifier()
         conn = get_db()
-        row = conn.execute("SELECT * FROM books WHERE id = ? AND is_archived = 0", (book_id,)).fetchone()
-        conn.close()
+        expire_stale_reservations(conn)
+        conn.commit()
+        row = conn.execute(
+            """
+            SELECT b.*, bm.genres, bm.subgenres, bm.themes, bm.tropes, bm.settings, bm.character_traits
+            FROM books b
+            LEFT JOIN book_metadata bm ON bm.book_id = b.id
+            WHERE b.id = ? AND b.is_archived = 0
+            """,
+            (book_id,),
+        ).fetchone()
         if not row:
+            conn.close()
             return jsonify({"error": "Book not found."}), 404
-        return jsonify({"book": serialize_book(row, actor_id)})
+        branches = get_book_branch_availability(conn, book_id)
+        conn.close()
+        return jsonify({"book": serialize_book(row, actor_id, branches)})
 
     @app.route("/api/books/<int:book_id>/reserve", methods=["POST"])
     def api_reserve_book(book_id):
@@ -516,62 +904,47 @@ def create_app(test_config=None):
         actor_id, default_name = get_actor_identifier()
         data = request.get_json(silent=True) or {}
         reader_name = (data.get("reader_name") or default_name).strip()
+        library_id = data.get("library_id")
+        book_copy_id = data.get("book_copy_id")
+
+        if library_id is not None and library_id != "":
+            try:
+                library_id = int(library_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "Invalid library branch identifier."}), 400
+        else:
+            library_id = None
+
+        if book_copy_id is not None and book_copy_id != "":
+            try:
+                book_copy_id = int(book_copy_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "Invalid book copy identifier."}), 400
+        else:
+            book_copy_id = None
+
         if len(reader_name) < 2:
             return jsonify({"error": "Please enter your name (at least 2 characters) to confirm the reservation."}), 400
 
         conn = get_db()
         try:
             conn.execute("BEGIN IMMEDIATE;")
-            row = conn.execute("SELECT * FROM books WHERE id = ? AND is_archived = 0", (book_id,)).fetchone()
-            if not row:
-                conn.rollback()
-                conn.close()
-                return jsonify({"error": "Book not found."}), 404
-
-            if row["availability"] != "Available":
-                conn.rollback()
-                conn.close()
-                return (
-                    jsonify(
-                        {
-                            "error": f'"{row["title"]}" is currently {row["availability"]} and cannot be reserved.'
-                        }
-                    ),
-                    409,
-                )
-
-            now = utc_now_iso()
-            conn.execute(
-                """
-                UPDATE books
-                SET availability = 'Reserved',
-                    reserved_by = ?,
-                    reserved_by_name = ?,
-                    reserved_at = ?,
-                    updated_at = ?
-                WHERE id = ?
-                """,
-                (actor_id, reader_name, now, now, book_id),
+            info = reserve_book_copy(
+                conn,
+                book_id=book_id,
+                user=user,
+                actor_id=actor_id,
+                reader_name=reader_name,
+                library_id=library_id,
+                book_copy_id=book_copy_id,
             )
-            conn.execute(
-                """
-                INSERT INTO borrowings (
-                    book_id, user_id, borrower_key, borrower_name, borrower_email, status, reserved_at
-                )
-                VALUES (?, ?, ?, ?, ?, 'Reserved', ?)
-                """,
-                (
-                    book_id,
-                    user["id"] if user else None,
-                    actor_id,
-                    reader_name,
-                    user["email"] if user else "",
-                    now,
-                ),
-            )
-            log_activity(conn, user, "reserve_book", "book", book_id, f'Reserved "{row["title"]}" for {reader_name}')
             conn.commit()
             updated = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+            branches = get_book_branch_availability(conn, book_id)
+        except BorrowingError as err:
+            conn.rollback()
+            conn.close()
+            return jsonify({"error": err.message}), err.status_code
         except Exception:
             conn.rollback()
             conn.close()
@@ -580,8 +953,9 @@ def create_app(test_config=None):
 
         return jsonify(
             {
-                "message": f'"{updated["title"]}" has been reserved for {reader_name}.',
-                "book": serialize_book(updated, actor_id),
+                "message": f'"{updated["title"]}" ({info["accession_number"]}) has been reserved at {info["library_name"]} for {reader_name}.',
+                "reservation": info,
+                "book": serialize_book(updated, actor_id, branches),
             }
         )
 
@@ -589,49 +963,25 @@ def create_app(test_config=None):
     def api_cancel_reservation(book_id):
         user = get_current_user()
         actor_id, _ = get_actor_identifier()
+        data = request.get_json(silent=True) or {}
+        reservation_id = data.get("reservation_id")
         conn = get_db()
         try:
             conn.execute("BEGIN IMMEDIATE;")
-            row = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
-            if not row:
-                conn.rollback()
-                conn.close()
-                return jsonify({"error": "Book not found."}), 404
-
-            if row["availability"] != "Reserved":
-                conn.rollback()
-                conn.close()
-                return jsonify({"error": "This book is not currently reserved."}), 400
-
-            if row["reserved_by"] != actor_id:
-                conn.rollback()
-                conn.close()
-                return jsonify({"error": "You can only cancel reservations placed from your account or session."}), 403
-
-            now = utc_now_iso()
-            conn.execute(
-                """
-                UPDATE books
-                SET availability = 'Available',
-                    reserved_by = NULL,
-                    reserved_by_name = NULL,
-                    reserved_at = NULL,
-                    updated_at = ?
-                WHERE id = ?
-                """,
-                (now, book_id),
+            cancel_reservation(
+                conn,
+                book_id=book_id,
+                reservation_id=reservation_id,
+                user=user,
+                actor_id=actor_id,
             )
-            conn.execute(
-                """
-                UPDATE borrowings
-                SET status = 'Cancelled', notes = 'Cancelled by reader'
-                WHERE book_id = ? AND status = 'Reserved' AND borrower_key = ?
-                """,
-                (book_id, actor_id),
-            )
-            log_activity(conn, user, "cancel_reservation", "book", book_id, f'Cancelled reservation for "{row["title"]}"')
             conn.commit()
             updated = conn.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+            branches = get_book_branch_availability(conn, book_id)
+        except BorrowingError as err:
+            conn.rollback()
+            conn.close()
+            return jsonify({"error": err.message}), err.status_code
         except Exception:
             conn.rollback()
             conn.close()
@@ -640,8 +990,63 @@ def create_app(test_config=None):
 
         return jsonify(
             {
-                "message": f'Reservation for "{updated["title"]}" has been cancelled. The book is now Available.',
-                "book": serialize_book(updated, actor_id),
+                "message": f'Reservation for "{updated["title"]}" has been cancelled.',
+                "book": serialize_book(updated, actor_id, branches),
+            }
+        )
+
+    @app.route("/api/reservations/<int:reservation_id>/cancel", methods=["POST"])
+    def api_cancel_specific_reservation(reservation_id):
+        user = get_current_user()
+        actor_id, _ = get_actor_identifier()
+        conn = get_db()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            res_info = cancel_reservation(
+                conn, reservation_id=reservation_id, user=user, actor_id=actor_id
+            )
+            conn.commit()
+            updated = conn.execute("SELECT * FROM books WHERE id = ?", (res_info["book_id"],)).fetchone()
+            branches = get_book_branch_availability(conn, res_info["book_id"])
+        except BorrowingError as err:
+            conn.rollback()
+            conn.close()
+            return jsonify({"error": err.message}), err.status_code
+        except Exception:
+            conn.rollback()
+            conn.close()
+            return jsonify({"error": "Could not cancel reservation."}), 500
+        conn.close()
+        return jsonify(
+            {
+                "message": f'Reservation for "{res_info["title"]}" has been cancelled.',
+                "book": serialize_book(updated, actor_id, branches) if updated else None,
+            }
+        )
+
+    @app.route("/api/borrowings/<int:borrowing_id>/renew", methods=["POST"])
+    @login_required
+    def api_renew_borrowing(borrowing_id):
+        user = get_current_user()
+        conn = get_db()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            res = renew_borrowing(conn, borrowing_id, user, is_librarian=(user.get("role") == "librarian"))
+            conn.commit()
+        except BorrowingError as err:
+            conn.rollback()
+            conn.close()
+            return jsonify({"error": err.message}), err.status_code
+        except Exception:
+            conn.rollback()
+            conn.close()
+            return jsonify({"error": "Could not renew loan."}), 500
+        conn.close()
+        return jsonify(
+            {
+                "message": f'Loan renewed! New due date: {res["new_due_date"][:10]}.',
+                "due_date": res["new_due_date"],
+                "renewal_count": res["renewal_count"],
             }
         )
 
@@ -666,6 +1071,7 @@ def create_app(test_config=None):
         donor_name = (data.get("donor_name") or "").strip()
         contact_info = (data.get("contact_info") or "").strip()
         additional_description = (data.get("additional_description") or "").strip()
+        library_id = data.get("library_id")
 
         errors = {}
         if len(book_title) < 2:
@@ -685,15 +1091,24 @@ def create_app(test_config=None):
             conn.close()
             return jsonify({"error": "Please fix the highlighted fields.", "fields": errors}), 400
 
+        if library_id:
+            try:
+                library_id = int(library_id)
+            except (TypeError, ValueError):
+                library_id = None
+        if not library_id:
+            default_lib = conn.execute("SELECT id FROM libraries WHERE is_active = 1 ORDER BY id ASC LIMIT 1").fetchone()
+            library_id = default_lib["id"] if default_lib else None
+
         now = utc_now_iso()
         cur = conn.cursor()
         cur.execute(
             """
             INSERT INTO donations (
                 book_title, author, category, book_condition,
-                donor_name, contact_info, additional_description, user_id, created_at
+                donor_name, contact_info, additional_description, user_id, library_id, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 book_title,
@@ -704,6 +1119,7 @@ def create_app(test_config=None):
                 contact_info,
                 additional_description,
                 user["id"] if user else None,
+                library_id,
                 now,
             ),
         )
@@ -715,22 +1131,43 @@ def create_app(test_config=None):
             if additional_description
             else f"Generously donated to the community shelf by {donor_name} in {book_condition.lower()} condition."
         )
+        cat_row = conn.execute("SELECT id FROM categories WHERE LOWER(name) = LOWER(?)", (category,)).fetchone()
         cur.execute(
             """
             INSERT INTO books (
-                title, author, category, description, shelf_section,
-                availability, cover_theme, edition_year, updated_at
+                title, author, category, category_id, description, shelf_section,
+                availability, cover_theme, edition_year, publication_year, language,
+                is_archived, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, 'browse', 'Available', ?, 'Community Donation', ?)
+            VALUES (?, ?, ?, ?, ?, 'browse', 'Available', ?, 'Community Donation', 'Community Donation', 'English', 0, ?, ?)
             """,
-            (book_title, author, category, desc_text, theme, now),
+            (book_title, author, category, cat_row["id"] if cat_row else None, desc_text, theme, now, now),
         )
         new_book_id = cur.lastrowid
+        cur.execute(
+            """
+            INSERT INTO book_metadata (book_id, genres, themes, updated_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (new_book_id, category, "community donation", now),
+        )
+        if library_id:
+            add_book_copies(
+                conn,
+                user,
+                new_book_id,
+                library_id,
+                quantity=1,
+                condition=book_condition if book_condition in ("Like New", "Good", "Fair", "Vintage / Worn") else "Good",
+                copy_status="Available",
+                notes=f"Donated by {donor_name}",
+            )
         log_activity(conn, user, "donate_book", "donation", donation_id, f'Donated "{book_title}" by {author}')
         conn.commit()
 
         actor_id, _ = get_actor_identifier()
         new_book = conn.execute("SELECT * FROM books WHERE id = ?", (new_book_id,)).fetchone()
+        branches = get_book_branch_availability(conn, new_book_id)
         new_donation = conn.execute("SELECT * FROM donations WHERE id = ?", (donation_id,)).fetchone()
         conn.close()
 
@@ -739,7 +1176,7 @@ def create_app(test_config=None):
                 {
                     "message": f'Thank you, {donor_name}! "{book_title}" has been recorded and added to the community shelf.',
                     "donation": dict(new_donation),
-                    "book": serialize_book(new_book, actor_id),
+                    "book": serialize_book(new_book, actor_id, branches),
                 }
             ),
             201,
@@ -760,7 +1197,6 @@ def create_app(test_config=None):
             conn.close()
             return jsonify({"error": "Please log in to post a book exchange offer."}), 401
 
-        # Support both multipart/form-data (with optional cover upload) and JSON
         if request.content_type and "multipart/form-data" in request.content_type:
             form = request.form
             cover_file = request.files.get("cover_image")
@@ -816,9 +1252,10 @@ def create_app(test_config=None):
                 """
                 INSERT INTO books (
                     title, author, category, description, shelf_section,
-                    availability, cover_theme, cover_image, edition_year, updated_at
+                    availability, cover_theme, cover_image, edition_year,
+                    publication_year, language, is_archived, created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, 'reserve_exchange', 'Exchange Pending', ?, ?, 'Community Exchange', ?)
+                VALUES (?, ?, ?, ?, 'reserve_exchange', 'Exchange Pending', ?, ?, 'Community Exchange', 'Community Exchange', 'English', 0, ?, ?)
                 """,
                 (
                     offered_title,
@@ -827,6 +1264,7 @@ def create_app(test_config=None):
                     f"{description} Seeking in exchange: {desired_book}.",
                     theme,
                     cover_path or "",
+                    now,
                     now,
                 ),
             )
@@ -1454,6 +1892,7 @@ def create_app(test_config=None):
         full_name = (data.get("full_name") or "").strip()
         neighborhood = (data.get("neighborhood") or "").strip()
         raw_phone = (data.get("phone") or "").strip()
+        preferred_library_id = data.get("preferred_library_id")
 
         if len(full_name) < 2:
             return jsonify({"error": "Full name must be at least 2 characters."}), 400
@@ -1465,10 +1904,27 @@ def create_app(test_config=None):
                 return jsonify({"error": msg}), 400
             phone_val = msg
 
+        pref_lib = None
+        if preferred_library_id is not None and preferred_library_id != "":
+            try:
+                pref_lib = int(preferred_library_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "Invalid preferred library branch."}), 400
+
         conn = get_db()
+        if pref_lib is not None:
+            lib_row = conn.execute("SELECT id FROM libraries WHERE id = ? AND is_active = 1", (pref_lib,)).fetchone()
+            if not lib_row:
+                conn.close()
+                return jsonify({"error": "Selected preferred branch is not active."}), 400
+
         conn.execute(
-            "UPDATE users SET full_name = ?, neighborhood = ?, phone = ? WHERE id = ?",
-            (full_name, neighborhood, phone_val, user["id"]),
+            """
+            UPDATE users
+            SET full_name = ?, neighborhood = ?, phone = ?, preferred_library_id = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (full_name, neighborhood, phone_val, pref_lib, utc_now_iso(), user["id"]),
         )
         conn.commit()
         conn.close()
@@ -1478,8 +1934,13 @@ def create_app(test_config=None):
     @login_required
     def api_mark_notifications_read():
         user = get_current_user()
+        data = request.get_json(silent=True) or {}
+        notif_id = data.get("notification_id")
         conn = get_db()
-        conn.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (user["id"],))
+        if notif_id:
+            conn.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?", (notif_id, user["id"]))
+        else:
+            conn.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (user["id"],))
         conn.commit()
         conn.close()
         return jsonify({"message": "Notifications marked as read."})
@@ -1494,12 +1955,16 @@ def create_app(test_config=None):
 
     @app.route("/api/auth/signup", methods=["POST"])
     def api_signup():
+        if not _check_rate_limit("auth_signup", limit=15, window=60):
+            return jsonify({"error": "Too many signup attempts. Please wait a minute and try again."}), 429
+
         data = request.get_json(silent=True) or {}
         full_name = (data.get("full_name") or "").strip()
         email = (data.get("email") or "").strip().lower()
         password = data.get("password") or ""
         neighborhood = (data.get("neighborhood") or "").strip()
         raw_phone = (data.get("phone") or "").strip()
+        pref_lib = data.get("preferred_library_id")
 
         errors = {}
         if len(full_name) < 2:
@@ -1525,20 +1990,43 @@ def create_app(test_config=None):
             conn.close()
             return jsonify({"error": "An account with this email already exists."}), 409
 
+        pref_lib_id = None
+        if pref_lib:
+            try:
+                pref_lib_id = int(pref_lib)
+            except (TypeError, ValueError):
+                pref_lib_id = None
+        if not pref_lib_id:
+            row_l = conn.execute("SELECT id FROM libraries WHERE is_active = 1 ORDER BY id ASC LIMIT 1").fetchone()
+            pref_lib_id = row_l["id"] if row_l else None
+
         now = utc_now_iso()
         cur = conn.cursor()
         # Role is ALWAYS forced to 'user' — users can never self-register as librarians
         cur.execute(
             """
-            INSERT INTO users (full_name, email, password_hash, neighborhood, phone, role, is_active, created_at)
-            VALUES (?, ?, ?, ?, ?, 'user', 1, ?)
+            INSERT INTO users (
+                full_name, email, password_hash, neighborhood, phone, role, is_active,
+                preferred_library_id, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, 'user', 1, ?, ?, ?)
             """,
-            (full_name, email, generate_password_hash(password), neighborhood, phone_val, now),
+            (full_name, email, generate_password_hash(password), neighborhood, phone_val, pref_lib_id, now, now),
         )
         user_id = cur.lastrowid
+        create_notification(
+            conn,
+            user_id,
+            "Welcome to the Library",
+            f"Welcome, {full_name}! Your reader card is active and ready for reservations and exchanges.",
+            "/books",
+        )
         conn.commit()
         user_row = conn.execute(
-            "SELECT id, full_name, email, neighborhood, phone, role, is_active, created_at FROM users WHERE id = ?",
+            """
+            SELECT id, full_name, email, neighborhood, phone, role, is_active, preferred_library_id, created_at
+            FROM users WHERE id = ?
+            """,
             (user_id,),
         ).fetchone()
         conn.close()
@@ -1556,6 +2044,9 @@ def create_app(test_config=None):
 
     @app.route("/api/auth/login", methods=["POST"])
     def api_login():
+        if not _check_rate_limit("auth_login", limit=20, window=60):
+            return jsonify({"error": "Too many login attempts. Please wait a minute and try again."}), 429
+
         data = request.get_json(silent=True) or {}
         email = (data.get("email") or "").strip().lower()
         password = data.get("password") or ""
@@ -1584,6 +2075,7 @@ def create_app(test_config=None):
             "neighborhood": user["neighborhood"],
             "phone": user["phone"],
             "role": user["role"],
+            "preferred_library_id": user["preferred_library_id"],
             "created_at": user["created_at"],
         }
         return jsonify({"message": f"Welcome back, {user['full_name']}.", "user": user_dict})
@@ -1604,4 +2096,7 @@ def create_app(test_config=None):
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=5000)
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").strip().lower() in ("1", "true", "yes")
+    host = os.environ.get("FLASK_HOST", "127.0.0.1")
+    port = int(os.environ.get("FLASK_PORT", "5000"))
+    app.run(debug=debug_mode, host=host, port=port)
