@@ -1,0 +1,174 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Book Management | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Catalog &amp; Book Management</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Add, edit, archive, or update book availability and categories across the library.</p>
+
+  <!-- Add or Edit Book Panel -->
+  <div class="vintage-panel" style="margin-bottom: 28px;">
+    <div class="vintage-panel-inner">
+      <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 14px;">
+        {% if edit_book %}Edit Book: {{ edit_book.title }}{% else %}Add New Book to Catalog{% endif %}
+      </h2>
+      <form method="POST" action="{{ url_for('librarian.books') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="{{ 'edit' if edit_book else 'add' }}">
+        {% if edit_book %}
+          <input type="hidden" name="book_id" value="{{ edit_book.id }}">
+        {% endif %}
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="lb-title">Book Title *</label>
+            <input class="form-control" type="text" id="lb-title" name="title" value="{{ edit_book.title if edit_book else '' }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-author">Author *</label>
+            <input class="form-control" type="text" id="lb-author" name="author" value="{{ edit_book.author if edit_book else '' }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-category">Category *</label>
+            <select class="form-control" id="lb-category" name="category" required>
+              <option value="">Select category</option>
+              {% for c in categories %}
+                <option value="{{ c.name }}" {% if edit_book and edit_book.category == c.name %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-tags">Tags (comma-separated, optional)</label>
+            <input class="form-control" type="text" id="lb-tags" name="tags" value="{{ edit_book.tags if edit_book else '' }}" placeholder="e.g. Mystery, Victorian, Award Winner">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-avail">Availability *</label>
+            <select class="form-control" id="lb-avail" name="availability">
+              {% for av in availabilities %}
+                <option value="{{ av }}" {% if edit_book and edit_book.availability == av %}selected{% endif %}>{{ av }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-shelf">Homepage Shelf Section</label>
+            <select class="form-control" id="lb-shelf" name="shelf_section">
+              <option value="browse" {% if edit_book and edit_book.shelf_section == 'browse' %}selected{% endif %}>Browse Books</option>
+              <option value="reserve_exchange" {% if edit_book and edit_book.shelf_section == 'reserve_exchange' %}selected{% endif %}>Reserve Books &amp; Latest Exchanges</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-theme">Vintage Cloth Theme</label>
+            <select class="form-control" id="lb-theme" name="cover_theme">
+              {% for th in cover_themes %}
+                <option value="{{ th }}" {% if edit_book and edit_book.cover_theme == th %}selected{% endif %}>{{ th | title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lb-year">Edition / Year</label>
+            <input class="form-control" type="text" id="lb-year" name="edition_year" value="{{ edit_book.edition_year if edit_book else '' }}" placeholder="e.g. 1925">
+          </div>
+          <div class="form-group form-group-full">
+            <label class="form-label" for="lb-cover">Upload Cover Image (Optional JPG/PNG/WEBP)</label>
+            <input class="form-control" type="file" id="lb-cover" name="cover_image" accept=".jpg,.jpeg,.png,.webp">
+          </div>
+          <div class="form-group form-group-full">
+            <label class="form-label" for="lb-desc">Description *</label>
+            <textarea class="form-control" id="lb-desc" name="description" required>{{ edit_book.description if edit_book else '' }}</textarea>
+          </div>
+        </div>
+        <div class="modal-actions-row">
+          <button type="submit" class="btn btn-primary">{{ 'Save Book Changes' if edit_book else 'Add Book' }}</button>
+          {% if edit_book %}
+            <a href="{{ url_for('librarian.books') }}" class="btn btn-secondary">Cancel Edit</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="GET" action="{{ url_for('librarian.books') }}" class="filter-toolbar">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="filter-q">Search Title / Author / Tags</label>
+      <input class="form-control" type="search" id="filter-q" name="q" value="{{ q }}" placeholder="Search catalog...">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="filter-cat">Category</label>
+      <select class="form-control" id="filter-cat" name="category">
+        <option value="all">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c.name }}" {% if cat_filter == c.name %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="filter-avail">Availability</label>
+      <select class="form-control" id="filter-avail" name="availability">
+        <option value="all">All Books</option>
+        {% for av in availabilities %}
+          <option value="{{ av }}" {% if avail_filter == av %}selected{% endif %}>{{ av }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      <a href="{{ url_for('librarian.books', archived='0' if show_archived else '1') }}" class="btn btn-secondary btn-sm">
+        {{ 'Hide Archived' if show_archived else 'Show Archived' }}
+      </a>
+    </div>
+  </form>
+
+  <!-- Catalog Table -->
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Book</th>
+          <th>Category &amp; Tags</th>
+          <th>Shelf</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in books %}
+          <tr>
+            <td>#{{ b.id }}</td>
+            <td>
+              <strong>{{ b.title }}</strong><br>
+              <span style="color: var(--ink-muted);">{{ b.author }}</span>
+              {% if b.is_archived %}<br><span class="status-badge status-checkedout">Archived</span>{% endif %}
+            </td>
+            <td>
+              {{ b.category }}
+              {% if b.tags %}<br><small style="color: var(--ink-muted);">{{ b.tags }}</small>{% endif %}
+            </td>
+            <td>{{ 'Browse' if b.shelf_section == 'browse' else 'Reserve & Exchange' }}</td>
+            <td><span class="status-badge">{{ b.availability }}</span></td>
+            <td>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                <a href="{{ url_for('librarian.books', edit=b.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                <form method="POST" action="{{ url_for('librarian.books') }}" style="display: inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="archive">
+                  <input type="hidden" name="book_id" value="{{ b.id }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">{{ 'Restore' if b.is_archived else 'Archive' }}</button>
+                </form>
+                <form method="POST" action="{{ url_for('librarian.books') }}" style="display: inline;" onsubmit="return confirm('Permanently delete this book? Books with history cannot be deleted.');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="book_id" value="{{ b.id }}">
+                  <button type="submit" class="btn btn-danger-outline btn-sm">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6">No books match your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

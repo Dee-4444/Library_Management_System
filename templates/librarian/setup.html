@@ -1,0 +1,46 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Initial Librarian Setup | Digital Public Library{% endblock %}
+
+{% block auth_content %}
+  <div style="max-width: 540px; margin: 0 auto;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h1 style="font-size: 2rem; color: var(--mahogany); margin-bottom: 8px;">First Librarian Account Setup</h1>
+
+        {% if setup_locked %}
+          <div class="alert alert-error">
+            Initial setup is locked because at least one librarian account already exists. Please sign in at <a href="{{ url_for('librarian.login') }}" style="text-decoration: underline;">Librarian Login</a> or run <code>python create_librarian.py</code> locally.
+          </div>
+        {% else %}
+          <p style="color: var(--ink-muted); font-size: 0.92rem;">
+            Create the first librarian administrator account. Once created, this one-time setup page automatically locks down.
+          </p>
+          {% if error %}
+            <div class="alert alert-error" role="alert">{{ error }}</div>
+          {% endif %}
+          <form method="POST" action="{{ url_for('librarian.setup') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-group">
+              <label class="form-label" for="setup-name">Full Name *</label>
+              <input class="form-control" type="text" id="setup-name" name="full_name" required placeholder="Head Librarian Name">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="setup-email">Librarian Email *</label>
+              <input class="form-control" type="email" id="setup-email" name="email" required placeholder="head.librarian@library.local">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="setup-pass">Password (min 8 characters) *</label>
+              <input class="form-control" type="password" id="setup-pass" name="password" required minlength="8">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="setup-confirm">Confirm Password *</label>
+              <input class="form-control" type="password" id="setup-confirm" name="confirm_password" required minlength="8">
+            </div>
+            <button type="submit" class="btn btn-primary">Create First Librarian Account</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

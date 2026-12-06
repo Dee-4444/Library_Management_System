@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Librarian Portal | Digital Public Library{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-top-band">
+      <div class="container header-brand-row">
+        <a href="{{ url_for('librarian.dashboard') }}" class="site-brand">
+          <span class="brand-crest">
+            <img src="{{ url_for('static', filename='images/library-logo.png') }}" alt="Digital Public Library Logo" class="brand-logo-img">
+          </span>
+          <span class="site-title">LIBRARIAN MANAGEMENT PORTAL &mdash; DIGITAL PUBLIC LIBRARY</span>
+        </a>
+        <div class="auth-actions">
+          {% if current_user and current_user.role == 'librarian' %}
+            <span class="user-greeting">Librarian: <strong>{{ current_user.full_name }}</strong></span>
+            <a href="{{ url_for('index') }}" class="btn-header btn-header-outline">Public Site</a>
+            <a href="{{ url_for('librarian.logout') }}" class="btn-header btn-header-solid">Logout</a>
+          {% else %}
+            <a href="{{ url_for('index') }}" class="btn-header btn-header-outline">Back to Library</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  {% if current_user and current_user.role == 'librarian' %}
+    <div class="librarian-shell">
+      <aside class="librarian-sidebar">
+        <h2 class="librarian-sidebar-title">Librarian Desk</h2>
+        <nav aria-label="Librarian Navigation">
+          <ul class="librarian-nav">
+            <li><a href="{{ url_for('librarian.dashboard') }}" class="{% if request.endpoint == 'librarian.dashboard' %}active{% endif %}">Dashboard</a></li>
+            <li><a href="{{ url_for('librarian.books') }}" class="{% if request.endpoint == 'librarian.books' %}active{% endif %}">Books Catalog</a></li>
+            <li><a href="{{ url_for('librarian.reservations') }}" class="{% if request.endpoint == 'librarian.reservations' %}active{% endif %}">Reservations &amp; Loans</a></li>
+            <li><a href="{{ url_for('librarian.exchanges') }}" class="{% if request.endpoint == 'librarian.exchanges' %}active{% endif %}">Exchanges</a></li>
+            <li><a href="{{ url_for('librarian.users') }}" class="{% if request.endpoint == 'librarian.users' %}active{% endif %}">Users</a></li>
+            <li><a href="{{ url_for('librarian.messages') }}" class="{% if request.endpoint == 'librarian.messages' %}active{% endif %}">Inquiries &amp; Messages</a></li>
+            <li><a href="{{ url_for('librarian.reports') }}" class="{% if request.endpoint == 'librarian.reports' %}active{% endif %}">Reports</a></li>
+            <li><a href="{{ url_for('librarian.settings') }}" class="{% if request.endpoint == 'librarian.settings' %}active{% endif %}">Settings &amp; Categories</a></li>
+          </ul>
+        </nav>
+      </aside>
+
+      <main class="librarian-main">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for cat, msg in messages %}
+              <div class="alert {% if cat == 'error' %}alert-error{% else %}alert-success{% endif %}" role="status">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+        {% block librarian_content %}{% endblock %}
+      </main>
+    </div>
+  {% else %}
+    <main class="page-section">
+      <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for cat, msg in messages %}
+              <div class="alert {% if cat == 'error' %}alert-error{% else %}alert-success{% endif %}" role="status">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+        {% block auth_content %}{% endblock %}
+      </div>
+    </main>
+  {% endif %}
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand-wrap">
+          <span class="brand-crest">
+            <img src="{{ url_for('static', filename='images/library-logo.png') }}" alt="Digital Public Library Logo" class="brand-logo-img">
+          </span>
+          <div>
+            <p class="footer-title">Digital Public Library and Book Exchange System &mdash; Librarian Desk</p>
+            <p class="footer-tagline">Protected staff administration portal.</p>
+          </div>
+        </div>
+        <ul class="footer-links">
+          <li><a href="{{ url_for('index') }}">Public Homepage</a></li>
+          <li><a href="{{ url_for('books_page') }}">Public Catalog</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

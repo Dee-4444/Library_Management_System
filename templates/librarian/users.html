@@ -1,0 +1,96 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}User Management | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Reader Membership Management</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Search registered community readers, inspect borrowing and exchange history, and manage account status.</p>
+
+  <form method="GET" action="{{ url_for('librarian.users') }}" class="filter-toolbar" style="grid-template-columns: 1fr auto;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="usr-q">Search Readers by Name, Email, or Neighborhood</label>
+      <input class="form-control" type="search" id="usr-q" name="q" value="{{ q }}" placeholder="Search readers...">
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+  </form>
+
+  {% if inspected_user %}
+    <div class="vintage-panel" style="margin-bottom: 24px;">
+      <div class="vintage-panel-inner">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <h2 style="font-size: 1.55rem; color: var(--mahogany); margin: 0;">Reader Activity: {{ inspected_user.full_name }} ({{ inspected_user.email }})</h2>
+          <a href="{{ url_for('librarian.users') }}" class="btn btn-secondary btn-sm">Close Inspection</a>
+        </div>
+        <div class="two-col-layout">
+          <div>
+            <h3>Borrowing &amp; Reservation History</h3>
+            <ul class="ledger-list">
+              {% for b in inspected_borrowings %}
+                <li class="ledger-item"><strong>{{ b.book_title }}</strong> &mdash; {{ b.status }} ({{ b.reserved_at[:10] }})</li>
+              {% else %}
+                <li class="ledger-item">No reservations or borrowings yet.</li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3>Exchange Offers Posted</h3>
+            <ul class="ledger-list">
+              {% for e in inspected_exchanges %}
+                <li class="ledger-item"><strong>{{ e.offered_title }}</strong> (Seeking: {{ e.desired_book }}) &mdash; {{ e.status }}</li>
+              {% else %}
+                <li class="ledger-item">No exchange offers posted yet.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Reader</th>
+          <th>Neighborhood</th>
+          <th>Loans / Holds</th>
+          <th>Exchanges</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td><strong>{{ u.full_name }}</strong><br><small>{{ u.email }}</small></td>
+            <td>{{ u.neighborhood or '—' }}</td>
+            <td>{{ u.reservations_count }}</td>
+            <td>{{ u.exchanges_count }}</td>
+            <td>
+              {% if u.is_active %}
+                <span class="status-badge status-available">Active</span>
+              {% else %}
+                <span class="status-badge status-borrowed">Suspended</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <a href="{{ url_for('librarian.users', inspect=u.id) }}" class="btn btn-secondary btn-sm">View History</a>
+                <form method="POST" action="{{ url_for('librarian.users') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="user_id" value="{{ u.id }}">
+                  <input type="hidden" name="action" value="{{ 'suspend' if u.is_active else 'activate' }}">
+                  <button type="submit" class="btn {{ 'btn-danger-outline' if u.is_active else 'btn-primary' }} btn-sm">
+                    {{ 'Suspend' if u.is_active else 'Reactivate' }}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6">No registered readers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

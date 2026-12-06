@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Exchange Books | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>Community Book Exchange Board</h1>
+      <p>Share your books and discover something new. Post an offer, request an available swap, and coordinate privately through library messages.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container">
+      <div class="two-col-layout" style="margin-bottom: 42px;">
+        <!-- Post an Exchange Offer Form -->
+        <div class="vintage-panel">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.8rem; color: var(--mahogany); margin-bottom: 14px;">Post a Book Exchange Offer</h2>
+            {% if not current_user %}
+              <div class="alert alert-info">
+                Please <a href="{{ url_for('login_page') }}" data-open-modal="login-modal" style="text-decoration: underline;">sign in</a> or <a href="{{ url_for('signup_page') }}" data-open-modal="signup-modal" style="text-decoration: underline;">create a reader card</a> to post an exchange offer or request a book swap.
+              </div>
+            {% endif %}
+            <div id="exchange-page-feedback"></div>
+            <form id="exchange-page-form" class="js-exchange-form" enctype="multipart/form-data" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-offered">Book Title *</label>
+                  <input class="form-control" type="text" id="page-exchange-offered" name="offered_title" placeholder="Title you are offering" required>
+                  <span class="field-error" data-error-for="offered_title"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-author">Author *</label>
+                  <input class="form-control" type="text" id="page-exchange-author" name="author" placeholder="Book author" required>
+                  <span class="field-error" data-error-for="author"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-category">Category *</label>
+                  <select class="form-control" id="page-exchange-category" name="category" required>
+                    <option value="">Select category</option>
+                    {% for cat in active_categories %}
+                      <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                  </select>
+                  <span class="field-error" data-error-for="category"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-condition">Book Condition *</label>
+                  <select class="form-control" id="page-exchange-condition" name="book_condition" required>
+                    <option value="">Select condition</option>
+                    <option>Like New</option>
+                    <option>Good</option>
+                    <option>Fair</option>
+                    <option>Vintage / Worn</option>
+                  </select>
+                  <span class="field-error" data-error-for="book_condition"></span>
+                </div>
+                <div class="form-group form-group-full">
+                  <label class="form-label" for="page-exchange-desc">Short Book Description *</label>
+                  <textarea class="form-control" id="page-exchange-desc" name="description" placeholder="Brief description of the edition and condition" required></textarea>
+                  <span class="field-error" data-error-for="description"></span>
+                </div>
+                <div class="form-group form-group-full">
+                  <label class="form-label" for="page-exchange-desired">What You Want in Exchange *</label>
+                  <input class="form-control" type="text" id="page-exchange-desired" name="desired_book" placeholder="e.g. Jane Eyre, Mystery novels, or Biography" required>
+                  <span class="field-error" data-error-for="desired_book"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-location">Preferred Exchange Location *</label>
+                  <input class="form-control" type="text" id="page-exchange-location" name="preferred_location" placeholder="e.g. Oakwood Reading Hall Porch" required>
+                  <span class="field-error" data-error-for="preferred_location"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-phone">Contact Phone (+91XXXXXXXXXX) *</label>
+                  <div class="phone-input-group">
+                    <span class="phone-prefix">+91</span>
+                    <input class="form-control" type="tel" id="page-exchange-phone" name="contact_phone" maxlength="14" placeholder="9876543210 (10 digits)" required>
+                  </div>
+                  <span class="field-error" data-error-for="contact_phone"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-cover">Book Cover Image (Optional)</label>
+                  <input class="form-control" type="file" id="page-exchange-cover" name="cover_image" accept=".jpg,.jpeg,.png,.webp">
+                  <span class="field-error" data-error-for="cover_image"></span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="page-exchange-info">Additional Information (Optional)</label>
+                  <input class="form-control" type="text" id="page-exchange-info" name="additional_info" placeholder="Preferred meetup days/times">
+                </div>
+              </div>
+              <p style="font-size: 0.8rem; color: var(--ink-muted); margin-bottom: 12px;">
+                Privacy notice: Your phone number is never displayed publicly. It is shared only after you accept a reader's exchange request.
+              </p>
+              <button type="submit" class="btn btn-primary">Post Exchange Offer</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Active Exchange Listings -->
+        <div class="vintage-panel">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.8rem; color: var(--mahogany); margin-bottom: 14px;">Active Exchange Listings</h2>
+            <ul class="ledger-list" id="exchanges-ledger-list">
+              {% for e in active_exchanges %}
+                <li class="ledger-item">
+                  <div style="display: flex; gap: 14px; align-items: flex-start;">
+                    {% if e.cover_image %}
+                      <img src="{{ url_for('static', filename=e.cover_image) }}" alt="Cover of {{ e.offered_title }}" class="exchange-card-cover">
+                    {% endif %}
+                    <div style="flex: 1; min-width: 0;">
+                      <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <h3 style="margin: 0;">{{ e.offered_title }}</h3>
+                        <span class="status-badge {% if e.status == 'Accepted' %}status-reserved{% elif e.status == 'Requested' %}status-exchange-pending{% else %}status-available{% endif %}">{{ e.status }}</span>
+                      </div>
+                      <p class="ledger-meta" style="margin-top: 4px;">
+                        By {{ e.author }} &bull; {{ e.category }} &bull; Condition: {{ e.book_condition }}<br>
+                        <strong>Offered by:</strong> {{ e.owner_name or 'Community Reader' }}
+                        {% if e.preferred_location %} &bull; <strong>Location:</strong> {{ e.preferred_location }}{% endif %}
+                      </p>
+                      {% if e.description %}
+                        <p style="font-size: 0.86rem; margin-bottom: 6px;">{{ e.description }}</p>
+                      {% endif %}
+                      <p style="margin-bottom: 10px; font-size: 0.88rem;">
+                        <strong>Seeking in Exchange:</strong> {{ e.desired_book }}
+                        {% if e.additional_info %}<br><span style="color: var(--ink-muted);">Note: {{ e.additional_info }}</span>{% endif %}
+                      </p>
+
+                      <div class="modal-actions-row">
+                        {% if e.is_owner %}
+                          <a href="{{ url_for('account_page') }}#exchange-received" class="btn btn-secondary btn-sm">
+                            Manage Requests ({{ e.pending_requests_count or 0 }} pending)
+                          </a>
+                          {% if e.status in ('Open', 'Requested') %}
+                            <button type="button" class="btn btn-danger-outline btn-sm" data-exchange-action="cancel-offer" data-target-id="{{ e.id }}">Withdraw Offer</button>
+                          {% endif %}
+                        {% elif e.my_request and e.my_request.status not in ('Declined', 'Cancelled') %}
+                          <a href="{{ url_for('exchange_thread_page', req_id=e.my_request.id) }}" class="btn btn-primary btn-sm">
+                            Open Conversation ({{ e.my_request.status }})
+                          </a>
+                        {% elif e.can_request %}
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm js-open-request-exchange"
+                            data-exchange-id="{{ e.id }}"
+                            data-offer-title="{{ e.offered_title }}"
+                            data-offer-author="{{ e.author }}"
+                            data-offer-owner="{{ e.owner_name or 'Community Reader' }}"
+                            data-offer-desired="{{ e.desired_book }}"
+                            data-offer-location="{{ e.preferred_location }}"
+                          >
+                            Request Exchange
+                          </button>
+                        {% else %}
+                          <span style="font-size: 0.82rem; color: var(--ink-muted); font-style: italic;">Currently {{ e.status }} &mdash; not accepting new requests</span>
+                        {% endif %}
+
+                        {% if current_user and not e.is_owner %}
+                          <button type="button" class="btn btn-secondary btn-sm" data-exchange-action="report-offer" data-target-id="{{ e.id }}">Report</button>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              {% else %}
+                <li class="ledger-item">No active exchange offers right now. Post the first one using the form!</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Completed Exchange History -->
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <h2 style="font-size: 1.7rem; color: var(--mahogany); margin-bottom: 12px;">Completed Exchange History</h2>
+          <ul class="ledger-list">
+            {% for c in completed_exchanges %}
+              <li class="ledger-item">
+                <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                  <div>
+                    <strong>{{ c.offered_title }}</strong> by {{ c.author }} ({{ c.category }})
+                    <div class="ledger-meta">Offered by {{ c.owner_name or 'Community Reader' }} &bull; Sought: {{ c.desired_book }}</div>
+                  </div>
+                  <span class="status-badge status-exchanged">Completed</span>
+                </div>
+              </li>
+            {% else %}
+              <li class="ledger-item">No completed exchanges recorded yet.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Request Exchange Modal -->
+  <div class="modal-backdrop" id="request-exchange-modal" role="dialog" aria-modal="true" aria-labelledby="request-exchange-title">
+    <div class="modal-dialog">
+      <div class="modal-content-inner">
+        <div class="modal-header">
+          <h2 class="modal-title" id="request-exchange-title">Request Book Exchange</h2>
+          <button type="button" class="modal-close" data-close-modal="request-exchange-modal" aria-label="Close request modal">&times;</button>
+        </div>
+        <div class="alert alert-info" id="req-offer-summary"></div>
+        <div id="request-exchange-feedback"></div>
+        <form id="request-exchange-form" novalidate>
+          <input type="hidden" id="req-exchange-id" name="exchange_id">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="req-return-title">Book You Are Offering in Return *</label>
+              <input class="form-control" type="text" id="req-return-title" name="offered_return_title" placeholder="Title of your book" required>
+              <span class="field-error" data-error-for="offered_return_title"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-return-author">Author *</label>
+              <input class="form-control" type="text" id="req-return-author" name="offered_return_author" placeholder="Author of your book" required>
+              <span class="field-error" data-error-for="offered_return_author"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-return-condition">Condition *</label>
+              <select class="form-control" id="req-return-condition" name="offered_return_condition" required>
+                <option value="">Select condition</option>
+                <option>Like New</option>
+                <option>Good</option>
+                <option>Fair</option>
+                <option>Vintage / Worn</option>
+              </select>
+              <span class="field-error" data-error-for="offered_return_condition"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-phone">Your Contact Phone (+91XXXXXXXXXX) *</label>
+              <div class="phone-input-group">
+                <span class="phone-prefix">+91</span>
+                <input class="form-control" type="tel" id="req-phone" name="requester_phone" maxlength="14" placeholder="9876543210 (10 digits)" required>
+              </div>
+              <span class="field-error" data-error-for="requester_phone"></span>
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="req-return-desc">Book Notes (Optional)</label>
+              <input class="form-control" type="text" id="req-return-desc" name="offered_return_description" placeholder="Hardcover/paperback, edition year, etc.">
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="req-message">Message to the Book Owner *</label>
+              <textarea class="form-control" id="req-message" name="message" placeholder="Introduce your book and suggest when you can meet at the preferred location" required></textarea>
+              <span class="field-error" data-error-for="message"></span>
+            </div>
+          </div>
+          <p style="font-size: 0.8rem; color: var(--ink-muted); margin-bottom: 12px;">
+            Your phone number stays private and is unlocked only if the owner accepts your request.
+          </p>
+          <div class="modal-actions-row">
+            <button type="submit" class="btn btn-primary">Send Exchange Request</button>
+            <button type="button" class="btn btn-secondary" data-close-modal="request-exchange-modal">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

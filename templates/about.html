@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}About | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>About Our Community Library</h1>
+      <p>Preserving the warmth of traditional reading rooms while making neighborhood book sharing effortless.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container">
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-number">{{ stats.total_books }}</div>
+          <div class="stat-label">Cataloged Volumes</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-number">{{ stats.available_books }}</div>
+          <div class="stat-label">Ready to Reserve</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-number">{{ stats.total_donations }}</div>
+          <div class="stat-label">Donated Titles</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-number">{{ stats.total_exchanges }}</div>
+          <div class="stat-label">Exchange Listings</div>
+        </div>
+      </div>
+
+      <div class="two-col-layout">
+        <div class="vintage-panel">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.85rem; color: var(--mahogany); margin-bottom: 12px;">Purpose of the Community Library</h2>
+            <p>
+              Our goal is to make books more accessible to everyone. Through borrowing, donating and exchanging books, we hope to encourage reading, reduce book wastage and build a stronger reading community.
+            </p>
+            <p>
+              Inspired by classic neighborhood reading halls, this project connects local readers who believe that a finished book belongs in another pair of hands rather than gathering dust on a closet shelf.
+            </p>
+            <h3 style="font-size: 1.35rem; color: var(--walnut); margin-top: 20px;">How Borrowing &amp; Exchanges Work</h3>
+            <ul style="padding-left: 20px; margin-bottom: 0;">
+              <li><strong>Browse &amp; Search:</strong> Explore our wooden shelves or search by title, author, or category.</li>
+              <li><strong>Reserve Online:</strong> Place a 7-day community hold on any available volume in one click.</li>
+              <li><strong>Donate &amp; Exchange:</strong> Contribute pre-loved books or swap directly with neighbors.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div>
+          <figure class="hero-photo-frame" style="margin: 0;">
+            <img
+              src="{{ url_for('static', filename='images/hero-library.jpg') }}"
+              alt="Traditional wooden library reading room with antique bookshelves"
+              class="hero-photo"
+            >
+            <figcaption class="hero-photo-caption">
+              Oakwood Community Reading Hall &mdash; Open daily for pickup, drop-off, and quiet study.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

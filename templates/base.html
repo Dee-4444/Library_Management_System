@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Digital Public Library and Book Exchange System{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-authenticated="{{ 'true' if current_user else 'false' }}" data-user-name="{{ current_user.full_name if current_user else '' }}">
+
+  <!-- Dark Mahogany Wooden Navigation Header -->
+  <header class="site-header">
+    <div class="header-top-band">
+      <div class="container header-brand-row">
+        <a href="{{ url_for('index') }}" class="site-brand">
+          <span class="brand-crest">
+            <img src="{{ url_for('static', filename='images/library-logo.png') }}" alt="Digital Public Library Logo" class="brand-logo-img">
+          </span>
+          <span class="site-title">DIGITAL PUBLIC LIBRARY AND BOOK EXCHANGE SYSTEM</span>
+        </a>
+        <button type="button" class="mobile-menu-toggle" id="mobile-menu-toggle" aria-expanded="false" aria-controls="primary-nav-bar">
+          Menu ▾
+        </button>
+      </div>
+    </div>
+
+    <div class="header-nav-bar" id="primary-nav-bar">
+      <div class="container header-nav-inner">
+        <nav aria-label="Primary Navigation">
+          <ul class="nav-links">
+            <li><a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Home</a></li>
+            <li><a href="{{ url_for('books_page') }}" class="{% if request.endpoint == 'books_page' %}active{% endif %}">Books</a></li>
+            <li><a href="{{ url_for('donate_page') }}" class="{% if request.endpoint == 'donate_page' %}active{% endif %}">Donate</a></li>
+            <li><a href="{{ url_for('exchange_page') }}" class="{% if request.endpoint in ('exchange_page', 'exchange_thread_page') %}active{% endif %}">Exchange</a></li>
+            <li><a href="{{ url_for('about_page') }}" class="{% if request.endpoint == 'about_page' %}active{% endif %}">About</a></li>
+            <li><a href="{{ url_for('contact_page') }}" class="{% if request.endpoint == 'contact_page' %}active{% endif %}">Contact</a></li>
+          </ul>
+        </nav>
+
+        <div class="auth-actions" id="header-auth-actions">
+          {% if current_user %}
+            <span class="user-greeting">Reader: <strong>{{ current_user.full_name }}</strong></span>
+            {% if current_user.role == 'librarian' %}
+              <a href="{{ url_for('librarian.dashboard') }}" class="btn-header btn-header-outline">Librarian Portal</a>
+            {% else %}
+              <a href="{{ url_for('account_page') }}" class="btn-header btn-header-outline">
+                My Books{% if unread_notifications_count %}<span class="notif-pill">{{ unread_notifications_count }}</span>{% endif %}
+              </a>
+            {% endif %}
+            <a href="{{ url_for('logout_redirect') }}" class="btn-header btn-header-solid" id="header-logout-btn">Logout</a>
+          {% else %}
+            <a href="{{ url_for('login_page') }}" class="btn-header btn-header-outline" data-open-modal="login-modal">Login</a>
+            <a href="{{ url_for('signup_page') }}" class="btn-header btn-header-solid" data-open-modal="signup-modal">Sign Up</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Dark Wooden Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand-wrap">
+          <span class="brand-crest">
+            <img src="{{ url_for('static', filename='images/library-logo.png') }}" alt="Digital Public Library Logo" class="brand-logo-img">
+          </span>
+          <div>
+            <p class="footer-title">Digital Public Library and Book Exchange System</p>
+            <p class="footer-tagline">A neighborhood reading room dedicated to shared books, lifelong learning, and community fellowship.</p>
+          </div>
+        </div>
+        <nav aria-label="Footer Navigation">
+          <ul class="footer-links">
+            <li><a href="{{ url_for('index') }}">Home</a></li>
+            <li><a href="{{ url_for('books_page') }}">Books</a></li>
+            <li><a href="{{ url_for('about_page') }}">About</a></li>
+            <li><a href="{{ url_for('contact_page') }}">Contact</a></li>
+            <li><a href="{{ url_for('librarian.login') }}">Librarian Portal</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; {{ current_year }} Digital Public Library and Book Exchange System. All rights reserved.</span>
+        <span>Community Library Project &mdash; Borrow &bull; Donate &bull; Exchange</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ====================================================================
+       Reusable BookDetails Modal
+       ==================================================================== -->
+  <div class="modal-backdrop" id="book-details-modal" role="dialog" aria-modal="true" aria-labelledby="modal-book-title">
+    <div class="modal-dialog">
+      <div class="modal-content-inner">
+        <div class="modal-header">
+          <h2 class="modal-title" id="modal-book-title">Book Details</h2>
+          <button type="button" class="modal-close" data-close-modal="book-details-modal" aria-label="Close book details">&times;</button>
+        </div>
+        <div id="book-details-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Donate Books Modal
+       ==================================================================== -->
+  <div class="modal-backdrop" id="donate-modal" role="dialog" aria-modal="true" aria-labelledby="donate-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-content-inner">
+        <div class="modal-header">
+          <h2 class="modal-title" id="donate-modal-title">Donate Books to the Library</h2>
+          <button type="button" class="modal-close" data-close-modal="donate-modal" aria-label="Close donation form">&times;</button>
+        </div>
+        <div id="donate-modal-feedback"></div>
+        <form id="donate-modal-form" class="js-donate-form" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="modal-donate-title">Book Title *</label>
+              <input class="form-control" type="text" id="modal-donate-title" name="book_title" placeholder="e.g. Jane Eyre" required>
+              <span class="field-error" data-error-for="book_title"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-donate-author">Author *</label>
+              <input class="form-control" type="text" id="modal-donate-author" name="author" placeholder="e.g. Charlotte Bronte" required>
+              <span class="field-error" data-error-for="author"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-donate-category">Category *</label>
+              <select class="form-control" id="modal-donate-category" name="category" required>
+                <option value="">Select category</option>
+                {% for cat in active_categories %}
+                  <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+              </select>
+              <span class="field-error" data-error-for="category"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-donate-condition">Book Condition *</label>
+              <select class="form-control" id="modal-donate-condition" name="book_condition" required>
+                <option value="">Select condition</option>
+                <option>Like New</option>
+                <option>Good</option>
+                <option>Fair</option>
+                <option>Vintage / Worn</option>
+              </select>
+              <span class="field-error" data-error-for="book_condition"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-donate-donor">Donor Name *</label>
+              <input class="form-control" type="text" id="modal-donate-donor" name="donor_name" value="{{ current_user.full_name if current_user else '' }}" placeholder="Your full name" required>
+              <span class="field-error" data-error-for="donor_name"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-donate-contact">Contact Information *</label>
+              <input class="form-control" type="text" id="modal-donate-contact" name="contact_info" value="{{ current_user.email if current_user else '' }}" placeholder="Email or phone number" required>
+              <span class="field-error" data-error-for="contact_info"></span>
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="modal-donate-desc">Additional Description</label>
+              <textarea class="form-control" id="modal-donate-desc" name="additional_description" placeholder="Edition notes, hardcover/paperback, or a short message for future readers"></textarea>
+            </div>
+          </div>
+          <div class="modal-actions-row">
+            <button type="submit" class="btn btn-primary">Submit Book Donation</button>
+            <button type="button" class="btn btn-secondary" data-close-modal="donate-modal">Close</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Exchange Books Modal
+       ==================================================================== -->
+  <div class="modal-backdrop" id="exchange-modal" role="dialog" aria-modal="true" aria-labelledby="exchange-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-content-inner">
+        <div class="modal-header">
+          <h2 class="modal-title" id="exchange-modal-title">Post a Book Exchange Offer</h2>
+          <button type="button" class="modal-close" data-close-modal="exchange-modal" aria-label="Close exchange form">&times;</button>
+        </div>
+        {% if not current_user %}
+          <div class="alert alert-info">
+            Please <a href="{{ url_for('login_page') }}" data-open-modal="login-modal" data-close-modal="exchange-modal" style="text-decoration: underline;">sign in</a> first so interested neighbors can send requests and message you privately.
+          </div>
+        {% endif %}
+        <div id="exchange-modal-feedback"></div>
+        <form id="exchange-modal-form" class="js-exchange-form" enctype="multipart/form-data" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-offered">Book Title *</label>
+              <input class="form-control" type="text" id="modal-exchange-offered" name="offered_title" placeholder="Title you are offering" required>
+              <span class="field-error" data-error-for="offered_title"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-author">Author *</label>
+              <input class="form-control" type="text" id="modal-exchange-author" name="author" placeholder="Book author" required>
+              <span class="field-error" data-error-for="author"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-category">Category *</label>
+              <select class="form-control" id="modal-exchange-category" name="category" required>
+                <option value="">Select category</option>
+                {% for cat in active_categories %}
+                  <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+              </select>
+              <span class="field-error" data-error-for="category"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-condition">Book Condition *</label>
+              <select class="form-control" id="modal-exchange-condition" name="book_condition" required>
+                <option value="">Select condition</option>
+                <option>Like New</option>
+                <option>Good</option>
+                <option>Fair</option>
+                <option>Vintage / Worn</option>
+              </select>
+              <span class="field-error" data-error-for="book_condition"></span>
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="modal-exchange-desc">Short Book Description *</label>
+              <textarea class="form-control" id="modal-exchange-desc" name="description" placeholder="Brief summary or notes on binding and condition" required></textarea>
+              <span class="field-error" data-error-for="description"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-desired">What You Want in Exchange *</label>
+              <input class="form-control" type="text" id="modal-exchange-desired" name="desired_book" placeholder="e.g. Middlemarch or Fantasy novels" required>
+              <span class="field-error" data-error-for="desired_book"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-location">Preferred Exchange Location *</label>
+              <input class="form-control" type="text" id="modal-exchange-location" name="preferred_location" placeholder="e.g. Oakwood Reading Hall Desk" required>
+              <span class="field-error" data-error-for="preferred_location"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-phone">Contact Phone (+91XXXXXXXXXX) *</label>
+              <div class="phone-input-group">
+                <span class="phone-prefix">+91</span>
+                <input class="form-control" type="tel" id="modal-exchange-phone" name="contact_phone" maxlength="14" placeholder="9876543210 (10 digits)" required>
+              </div>
+              <span class="field-error" data-error-for="contact_phone"></span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-exchange-cover">Book Cover Image (Optional)</label>
+              <input class="form-control" type="file" id="modal-exchange-cover" name="cover_image" accept=".jpg,.jpeg,.png,.webp">
+              <span class="field-error" data-error-for="cover_image"></span>
+            </div>
+            <div class="form-group form-group-full">
+              <label class="form-label" for="modal-exchange-info">Additional Information (Optional)</label>
+              <input class="form-control" type="text" id="modal-exchange-info" name="additional_info" placeholder="Preferred days/hours for meeting">
+            </div>
+          </div>
+          <p style="font-size: 0.8rem; color: var(--ink-muted); margin-bottom: 12px;">
+            Privacy note: Your phone number stays private and is shared only with the reader whose request you accept.
+          </p>
+          <div class="modal-actions-row">
+            <button type="submit" class="btn btn-primary">Post Exchange Offer</button>
+            <button type="button" class="btn btn-secondary" data-close-modal="exchange-modal">Close</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Login Modal
+       ==================================================================== -->
+  <div class="modal-backdrop" id="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-content-inner">
+        <div class="modal-header">
+          <h2 class="modal-title" id="login-modal-title">Reader Login</h2>
+          <button type="button" class="modal-close" data-close-modal="login-modal" aria-label="Close login modal">&times;</button>
+        </div>
+        <div class="demo-credentials-box">
+          <strong>Demo Reader Account:</strong><br>
+          Email: <code>reader@library.local</code> &bull; Password: <code>Library123!</code>
+        </div>
+        <div id="login-modal-feedback"></div>
+        <form id="login-modal-form" class="js-login-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="modal-login-email">Email Address *</label>
+            <input class="form-control" type="email" id="modal-login-email" name="email" placeholder="reader@library.local" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-login-password">Password *</label>
+            <input class="form-control" type="password" id="modal-login-password" name="password" placeholder="Enter your password" required>
+          </div>
+          <div class="modal-actions-row">
+            <button type="submit" class="btn btn-primary">Sign In</button>
+            <button type="button" class="btn btn-secondary" data-switch-modal="signup-modal" data-close-modal="login-modal">Create Reader Card</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Sign Up Modal
+       ==================================================================== -->
+  <div class="modal-backdrop" id="signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-modal-title">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-content-inner">
+        <div class="modal-header">
+          <h2 class="modal-title" id="signup-modal-title">Reader Registration</h2>
+          <button type="button" class="modal-close" data-close-modal="signup-modal" aria-label="Close sign up modal">&times;</button>
+        </div>
+        <div id="signup-modal-feedback"></div>
+        <form id="signup-modal-form" class="js-signup-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="modal-signup-name">Full Name *</label>
+            <input class="form-control" type="text" id="modal-signup-name" name="full_name" placeholder="Your full name" required>
+            <span class="field-error" data-error-for="full_name"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-signup-email">Email Address *</label>
+            <input class="form-control" type="email" id="modal-signup-email" name="email" placeholder="you@example.org" required>
+            <span class="field-error" data-error-for="email"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-signup-neighborhood">Neighborhood / Reading Group (Optional)</label>
+            <input class="form-control" type="text" id="modal-signup-neighborhood" name="neighborhood" placeholder="e.g. Maple Street Circle">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-signup-password">Password (min 6 characters) *</label>
+            <input class="form-control" type="password" id="modal-signup-password" name="password" placeholder="Choose a password" required>
+            <span class="field-error" data-error-for="password"></span>
+          </div>
+          <div class="modal-actions-row">
+            <button type="submit" class="btn btn-primary">Register Reader Card</button>
+            <button type="button" class="btn btn-secondary" data-switch-modal="login-modal" data-close-modal="signup-modal">Already Registered? Login</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/book-components.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

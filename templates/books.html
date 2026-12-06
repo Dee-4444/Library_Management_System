@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Books Catalog | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>Community Library Catalog</h1>
+      <p>Search our entire neighborhood collection by title, author, category, or availability, and reserve books directly.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container">
+      <div class="filter-toolbar" role="search" aria-label="Filter library catalog">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="catalog-search-input">Search Title, Author, or Category</label>
+          <input
+            type="search"
+            id="catalog-search-input"
+            class="form-control"
+            value="{{ initial_query }}"
+            placeholder="e.g. Pride and Prejudice, Orwell, Philosophy..."
+          >
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="catalog-category-select">Category</label>
+          <select id="catalog-category-select" class="form-control">
+            <option value="all">All Categories</option>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if initial_category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="catalog-availability-select">Availability</label>
+          <select id="catalog-availability-select" class="form-control">
+            <option value="all" {% if not initial_availability or initial_availability == 'all' %}selected{% endif %}>All Books</option>
+            <option value="Available" {% if initial_availability == 'Available' %}selected{% endif %}>Available</option>
+            <option value="Reserved" {% if initial_availability == 'Reserved' %}selected{% endif %}>Reserved</option>
+            <option value="Borrowed / Checked Out" {% if initial_availability == 'Borrowed / Checked Out' %}selected{% endif %}>Borrowed / Checked Out</option>
+            <option value="Exchange Pending" {% if initial_availability == 'Exchange Pending' %}selected{% endif %}>Exchange Pending</option>
+            <option value="Exchanged" {% if initial_availability == 'Exchanged' %}selected{% endif %}>Exchanged</option>
+          </select>
+        </div>
+
+        <div>
+          <button type="button" class="btn btn-secondary" id="catalog-reset-btn">Reset Filters</button>
+        </div>
+      </div>
+
+      <p id="catalog-results-count" style="color: var(--ink-muted); margin-bottom: 18px; font-style: italic;"></p>
+
+      <div class="catalog-grid" id="catalog-grid"></div>
+    </div>
+  </section>
+
+  <script type="application/json" id="initial-books-data">{{ books | tojson }}</script>
+{% endblock %}

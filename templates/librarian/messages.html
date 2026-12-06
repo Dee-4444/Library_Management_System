@@ -1,0 +1,47 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Inquiries &amp; Messages | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Community Inquiries &amp; Ledger Notes</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Messages submitted by visitors through the public Contact page.</p>
+
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Sender</th>
+          <th>Subject &amp; Message</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in inquiries %}
+          <tr>
+            <td>{{ m.created_at[:10] }}</td>
+            <td><strong>{{ m.sender_name }}</strong><br><small>{{ m.sender_email }}</small></td>
+            <td><strong>{{ m.subject }}</strong><br>{{ m.message }}</td>
+            <td>
+              {% if m.is_resolved %}
+                <span class="status-badge status-available">Resolved</span>
+              {% else %}
+                <span class="status-badge status-reserved">Open</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('librarian.messages') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="message_id" value="{{ m.id }}">
+                <button type="submit" class="btn btn-secondary btn-sm">{{ 'Reopen' if m.is_resolved else 'Mark Resolved' }}</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">No contact inquiries have been submitted yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

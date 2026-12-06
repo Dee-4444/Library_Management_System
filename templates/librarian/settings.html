@@ -1,0 +1,87 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Settings &amp; Categories | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Library Settings &amp; Category Management</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Configure borrowing policies and manage book categories across the entire catalog.</p>
+
+  <div class="two-col-layout">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.6rem; color: var(--mahogany); margin-bottom: 12px;">Borrowing &amp; Library Policies</h2>
+        <form method="POST" action="{{ url_for('librarian.settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="save_settings">
+          <div class="form-group">
+            <label class="form-label" for="set-name">Library Display Name</label>
+            <input class="form-control" type="text" id="set-name" name="library_name" value="{{ settings.get('library_name', '') }}">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-days">Default Loan Period (Days)</label>
+            <input class="form-control" type="number" id="set-days" name="loan_period_days" value="{{ settings.get('loan_period_days', '14') }}" min="1" max="90">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-max">Max Active Reservations Per Reader</label>
+            <input class="form-control" type="number" id="set-max" name="max_reservations_per_user" value="{{ settings.get('max_reservations_per_user', '5') }}" min="1" max="20">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-meetup">Default Community Meetup Location</label>
+            <input class="form-control" type="text" id="set-meetup" name="exchange_meeting_note" value="{{ settings.get('exchange_meeting_note', '') }}">
+          </div>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.6rem; color: var(--mahogany); margin-bottom: 12px;">Manage Book Categories</h2>
+        <form method="POST" action="{{ url_for('librarian.settings') }}" style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="add_category">
+          <input class="form-control" type="text" name="category_name" placeholder="New category name..." required>
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </form>
+
+        <div class="table-scroll" style="max-height: 420px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr><th>Category</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for cat in categories %}
+                <tr>
+                  <td>
+                    <form method="POST" action="{{ url_for('librarian.settings') }}" style="display: flex; gap: 6px;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="action" value="edit_category">
+                      <input type="hidden" name="category_id" value="{{ cat.id }}">
+                      <input class="form-control" type="text" name="category_name" value="{{ cat.name }}" style="padding: 4px 8px; font-size: 0.84rem;">
+                      <button type="submit" class="btn btn-secondary btn-sm">Rename</button>
+                    </form>
+                  </td>
+                  <td>
+                    {% if cat.is_active %}
+                      <span class="status-badge status-available">Active</span>
+                    {% else %}
+                      <span class="status-badge status-checkedout">Inactive</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <form method="POST" action="{{ url_for('librarian.settings') }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="action" value="toggle_category">
+                      <input type="hidden" name="category_id" value="{{ cat.id }}">
+                      <button type="submit" class="btn btn-secondary btn-sm">{{ 'Deactivate' if cat.is_active else 'Activate' }}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

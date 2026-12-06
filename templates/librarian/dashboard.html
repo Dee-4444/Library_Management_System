@@ -1,0 +1,81 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Librarian Dashboard | Digital Public Library{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.2rem; color: var(--mahogany); margin-bottom: 6px;">Library Overview Dashboard</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Live catalog, lending, exchange, and membership statistics.</p>
+
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.total_books }}</div>
+      <div class="stat-label">Total Books</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.available_books }}</div>
+      <div class="stat-label">Available Books</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.reserved_books }}</div>
+      <div class="stat-label">Reserved Books</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.borrowed_books }}</div>
+      <div class="stat-label">Borrowed / Checked Out</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.active_exchanges }}</div>
+      <div class="stat-label">Active Exchange Offers</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.pending_exchange_requests }}</div>
+      <div class="stat-label">Pending Exchange Requests</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number">{{ stats.total_users }}</div>
+      <div class="stat-label">Registered Readers</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-number" style="{% if stats.overdue_books > 0 %}color: #8b3228;{% endif %}">{{ stats.overdue_books }}</div>
+      <div class="stat-label">Overdue Books</div>
+    </div>
+  </div>
+
+  <div class="two-col-layout">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h2 style="font-size: 1.55rem; color: var(--mahogany); margin: 0;">Pending Reservation Holds</h2>
+          <a href="{{ url_for('librarian.reservations') }}" class="btn btn-secondary btn-sm">Manage All</a>
+        </div>
+        <ul class="ledger-list">
+          {% for r in pending_reservations %}
+            <li class="ledger-item">
+              <h3>{{ r.title }}</h3>
+              <p class="ledger-meta">By {{ r.author }} &bull; Held for <strong>{{ r.reserved_by_name or 'Reader' }}</strong></p>
+              <a href="{{ url_for('librarian.reservations') }}" class="book-view-link">Approve or Reject &rarr;</a>
+            </li>
+          {% else %}
+            <li class="ledger-item">No pending reservation holds at the moment.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.55rem; color: var(--mahogany); margin-bottom: 12px;">Recent Library Activity</h2>
+        <ul class="ledger-list">
+          {% for log in recent_logs %}
+            <li class="ledger-item">
+              <strong>{{ log.action | replace('_', ' ') | title }}</strong> &mdash; {{ log.details }}
+              <div class="ledger-meta">By {{ log.actor_name or 'System' }} &bull; {{ log.created_at[:16].replace('T', ' ') }} UTC</div>
+            </li>
+          {% else %}
+            <li class="ledger-item">No activity recorded yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+{% endblock %}

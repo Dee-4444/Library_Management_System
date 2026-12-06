@@ -1,0 +1,1774 @@
+/* ==========================================================================
+   Digital Public Library and Book Exchange System
+   Traditional Vintage Wooden Library Stylesheet
+   ========================================================================== */
+
+:root {
+  --mahogany: #35190f;
+  --walnut: #4a2819;
+  --antique-wood: #795438;
+  --parchment: #f4e8cc;
+  --cream: #fff8e9;
+  --gold: #b99a50;
+  --gold-soft: #d4bc7d;
+  --ink: #28170f;
+  --ink-muted: #5b4335;
+  --success-bg: #e7efe2;
+  --success-border: #3d6338;
+  --success-text: #274723;
+  --error-bg: #f6e3df;
+  --error-border: #8b3228;
+  --error-text: #6e2119;
+  --shadow-soft: 0 8px 22px rgba(40, 23, 15, 0.14);
+  --shadow-deep: 0 14px 34px rgba(28, 13, 7, 0.35);
+  --font-heading: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-body: "Libre Baskerville", Georgia, "Times New Roman", serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+  background-color: var(--cream);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(185, 154, 80, 0.07), transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(121, 84, 56, 0.06), transparent 50%);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  color: var(--ink);
+  margin-top: 0;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+p {
+  margin-top: 0;
+}
+
+a {
+  color: var(--walnut);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--mahogany);
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Wooden Navigation Header
+   ========================================================================== */
+
+.site-header {
+  background-color: var(--mahogany);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 248, 233, 0.015) 0px,
+      rgba(255, 248, 233, 0.015) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    linear-gradient(180deg, #3c1d12 0%, #35190f 55%, #2a120a 100%);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 4px 16px rgba(24, 10, 5, 0.35);
+  position: sticky;
+  top: 0;
+  z-index: 900;
+}
+
+.header-top-band {
+  border-bottom: 1px solid rgba(185, 154, 80, 0.28);
+  padding: 10px 0 8px;
+}
+
+.header-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--cream);
+}
+
+.site-brand:hover {
+  color: var(--gold-soft);
+}
+
+.brand-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 1.5px solid var(--gold);
+  background: var(--cream);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.site-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1rem, 2.1vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--cream);
+  line-height: 1.2;
+}
+
+.header-nav-bar {
+  padding: 10px 0;
+}
+
+.header-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+}
+
+.nav-links a {
+  display: inline-block;
+  padding: 6px 13px;
+  color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+  color: var(--gold-soft);
+  border-bottom-color: var(--gold);
+}
+
+.auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.user-greeting {
+  color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  margin-right: 4px;
+}
+
+.btn-header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 15px;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--gold);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-header-outline {
+  background: transparent;
+  color: var(--cream);
+}
+
+.btn-header-outline:hover {
+  background: rgba(185, 154, 80, 0.2);
+  color: var(--cream);
+}
+
+.btn-header-solid {
+  background: var(--gold);
+  color: var(--mahogany);
+}
+
+.btn-header-solid:hover {
+  background: var(--gold-soft);
+  color: var(--mahogany);
+}
+
+.mobile-menu-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--gold);
+  color: var(--cream);
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Buttons & Reusable Controls
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  font-family: var(--font-heading);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1.5px solid var(--walnut);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-primary {
+  background-color: var(--mahogany);
+  color: var(--cream);
+  border-color: var(--gold);
+}
+
+.btn-primary:hover {
+  background-color: var(--walnut);
+  color: var(--cream);
+}
+
+.btn-gold {
+  background-color: var(--gold);
+  color: var(--mahogany);
+  border-color: var(--antique-wood);
+}
+
+.btn-gold:hover {
+  background-color: var(--gold-soft);
+  color: var(--mahogany);
+}
+
+.btn-secondary {
+  background-color: var(--parchment);
+  color: var(--ink);
+  border-color: var(--antique-wood);
+}
+
+.btn-secondary:hover {
+  background-color: #ead8b2;
+  color: var(--mahogany);
+}
+
+.btn-danger-outline {
+  background-color: transparent;
+  color: var(--error-text);
+  border-color: var(--error-border);
+}
+
+.btn-danger-outline:hover {
+  background-color: var(--error-bg);
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 0.96rem;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Hero Section
+   ========================================================================== */
+
+.hero-section {
+  background-color: var(--cream);
+  background-image: linear-gradient(
+    180deg,
+    rgba(244, 232, 204, 0.35) 0%,
+    rgba(255, 248, 233, 0.9) 100%
+  );
+  border-bottom: 2px solid rgba(121, 84, 56, 0.28);
+  padding: 52px 0 56px;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 44px;
+  align-items: center;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  font-family: var(--font-heading);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--antique-wood);
+  border-bottom: 1px solid var(--gold);
+  padding-bottom: 3px;
+  margin-bottom: 14px;
+}
+
+.hero-heading {
+  font-size: clamp(2.15rem, 4vw, 3.35rem);
+  line-height: 1.12;
+  color: var(--mahogany);
+  margin-bottom: 18px;
+}
+
+.hero-description {
+  font-size: 1.02rem;
+  color: var(--ink-muted);
+  max-width: 540px;
+  margin-bottom: 28px;
+}
+
+.hero-search-form {
+  display: flex;
+  gap: 0;
+  max-width: 560px;
+  border: 2px solid var(--walnut);
+  background: #ffffff;
+  box-shadow: var(--shadow-soft);
+}
+
+.hero-search-input {
+  flex: 1;
+  border: none;
+  padding: 13px 16px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: transparent;
+  min-width: 0;
+}
+
+.hero-search-input:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.hero-search-btn {
+  border: none;
+  border-left: 2px solid var(--walnut);
+  background-color: var(--mahogany);
+  color: var(--cream);
+  padding: 12px 24px;
+  font-family: var(--font-heading);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.hero-search-btn:hover {
+  background-color: var(--walnut);
+}
+
+.hero-search-hints {
+  margin-top: 10px;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint-chip {
+  background: var(--parchment);
+  border: 1px solid rgba(121, 84, 56, 0.45);
+  color: var(--walnut);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  padding: 2px 9px;
+  cursor: pointer;
+}
+
+.hint-chip:hover {
+  background: #ead7ad;
+}
+
+.hero-photo-frame {
+  position: relative;
+  padding: 12px;
+  background-color: var(--parchment);
+  border: 2px solid var(--antique-wood);
+  box-shadow: var(--shadow-deep);
+}
+
+.hero-photo-frame::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(185, 154, 80, 0.7);
+  pointer-events: none;
+}
+
+.hero-photo {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 460px;
+  object-fit: cover;
+  object-position: center;
+}
+
+.hero-photo-caption {
+  padding-top: 8px;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--ink-muted);
+}
+
+/* Search Results Drawer (Homepage) */
+.search-results-band {
+  background-color: var(--parchment);
+  border-bottom: 2px solid var(--antique-wood);
+  padding: 28px 0 34px;
+}
+
+.search-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(121, 84, 56, 0.35);
+  padding-bottom: 10px;
+}
+
+.search-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 22px;
+}
+
+/* ==========================================================================
+   Wooden Bookshelf Sections
+   ========================================================================== */
+
+.shelf-section {
+  padding: 46px 0 24px;
+}
+
+.shelf-section-alt {
+  padding-top: 26px;
+  padding-bottom: 52px;
+}
+
+.section-heading-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.section-title {
+  font-size: clamp(1.7rem, 2.8vw, 2.3rem);
+  color: var(--mahogany);
+  margin-bottom: 4px;
+}
+
+.section-subtitle {
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  margin-bottom: 0;
+}
+
+.wooden-bookcase {
+  position: relative;
+  background-color: var(--walnut);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 224, 165, 0.14), transparent 72%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(24, 10, 5, 0.14) 0px,
+      rgba(24, 10, 5, 0.14) 3px,
+      transparent 3px,
+      transparent 28px
+    ),
+    linear-gradient(180deg, #2b130b 0%, #3d1e12 52%, #29120a 100%);
+  border: 4px solid var(--mahogany);
+  border-top-width: 8px;
+  box-shadow:
+    inset 0 12px 26px rgba(15, 6, 3, 0.65),
+    0 12px 26px rgba(40, 23, 15, 0.25);
+  padding: 26px 48px 0;
+}
+
+.wooden-bookcase::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(185, 154, 80, 0.32);
+  pointer-events: none;
+}
+
+.shelf-track-wrapper {
+  position: relative;
+}
+
+.shelf-track {
+  display: flex;
+  gap: 22px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 10px 6px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold) var(--mahogany);
+}
+
+.shelf-track::-webkit-scrollbar {
+  height: 8px;
+}
+
+.shelf-track::-webkit-scrollbar-track {
+  background: var(--mahogany);
+}
+
+.shelf-track::-webkit-scrollbar-thumb {
+  background: var(--gold);
+  border: 1px solid var(--mahogany);
+}
+
+.shelf-ledge {
+  height: 22px;
+  margin: 0 -48px;
+  background: linear-gradient(
+    180deg,
+    #8d6546 0%,
+    #795438 30%,
+    #53301f 68%,
+    #35190f 100%
+  );
+  border-top: 2px solid rgba(255, 234, 194, 0.3);
+  border-bottom: 3px solid #240f08;
+  box-shadow: 0 8px 16px rgba(20, 8, 4, 0.45);
+}
+
+.shelf-arrow {
+  position: absolute;
+  top: 42%;
+  transform: translateY(-50%);
+  z-index: 15;
+  width: 36px;
+  height: 54px;
+  border: 1.5px solid var(--gold);
+  background: rgba(53, 25, 15, 0.92);
+  color: var(--gold-soft);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.shelf-arrow:hover {
+  background: var(--gold);
+  color: var(--mahogany);
+}
+
+.shelf-arrow-left {
+  left: 6px;
+}
+
+.shelf-arrow-right {
+  right: 6px;
+}
+
+/* ==========================================================================
+   Reusable BookCard & Antique Book Cover Component
+   ========================================================================== */
+
+.book-card {
+  flex: 0 0 170px;
+  width: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.22s ease;
+  outline: none;
+}
+
+.book-card:hover,
+.book-card:focus-visible {
+  transform: translateY(-7px) scale(1.025);
+}
+
+.book-card-catalog {
+  flex: initial;
+  width: 100%;
+  background-color: var(--cream);
+  border: 1px solid rgba(121, 84, 56, 0.35);
+  padding: 16px 12px;
+  box-shadow: 0 4px 12px rgba(40, 23, 15, 0.08);
+}
+
+.book-card-catalog:hover {
+  box-shadow: 0 10px 22px rgba(40, 23, 15, 0.16);
+}
+
+.book-cover {
+  position: relative;
+  width: 146px;
+  height: 212px;
+  padding: 16px 13px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+  color: #f9eed4;
+  border-radius: 2px 5px 5px 2px;
+  box-shadow:
+    -4px 0 8px rgba(0, 0, 0, 0.35),
+    6px 10px 18px rgba(15, 6, 3, 0.55),
+    inset 0 0 18px rgba(0, 0, 0, 0.22);
+  border-right: 3px solid #e6d7b7;
+  overflow: hidden;
+}
+
+/* Spine ridge */
+.book-cover::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 13px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.35) 0%,
+    rgba(255, 255, 255, 0.14) 45%,
+    rgba(0, 0, 0, 0.35) 100%
+  );
+  border-right: 1px solid rgba(185, 154, 80, 0.35);
+}
+
+/* Gold-foil inner frame */
+.book-cover::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  bottom: 9px;
+  left: 19px;
+  border: 1px solid rgba(212, 188, 125, 0.52);
+  pointer-events: none;
+}
+
+/* Muted Vintage Cloth/Leather Cover Themes */
+.cover-burgundy { background: linear-gradient(155deg, #6b2626 0%, #4b1818 100%); }
+.cover-forest { background: linear-gradient(155deg, #2d4c3b 0%, #1d3428 100%); }
+.cover-navy { background: linear-gradient(155deg, #273952 0%, #192638 100%); }
+.cover-ochre { background: linear-gradient(155deg, #8b622c 0%, #65451b 100%); }
+.cover-walnut { background: linear-gradient(155deg, #63402c 0%, #42281b 100%); }
+.cover-slate { background: linear-gradient(155deg, #434d56 0%, #2c343b 100%); }
+.cover-plum { background: linear-gradient(155deg, #543249 0%, #381f30 100%); }
+.cover-sage { background: linear-gradient(155deg, #4c5e47 0%, #32402f 100%); }
+.cover-sienna { background: linear-gradient(155deg, #7c4228 0%, #572b18 100%); }
+.cover-teal { background: linear-gradient(155deg, #2b5455 0%, #1c3a3b 100%); }
+.cover-charcoal { background: linear-gradient(155deg, #3c3632 0%, #26211e 100%); }
+
+.book-cover-category {
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  padding: 0 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.book-cover-title {
+  font-family: var(--font-heading);
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff6df;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+.book-cover-ornament {
+  font-size: 0.78rem;
+  color: var(--gold-soft);
+  letter-spacing: 0.2em;
+  position: relative;
+  z-index: 1;
+}
+
+.book-cover-author {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-style: italic;
+  color: #e8dab8;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-plaque {
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 8px 10px;
+  background-color: var(--parchment);
+  border: 1px solid var(--antique-wood);
+  box-shadow: 0 3px 8px rgba(15, 6, 3, 0.35);
+}
+
+.book-card-catalog .book-plaque {
+  box-shadow: none;
+  background-color: transparent;
+  border: none;
+  padding: 10px 4px 2px;
+}
+
+.book-plaque-title {
+  font-family: var(--font-heading);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.22;
+  margin-bottom: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.4em;
+}
+
+.book-plaque-author {
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+  margin-bottom: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-plaque-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-badge {
+  display: inline-block;
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+}
+
+.status-available {
+  background-color: #e4ede0;
+  color: #234721;
+  border-color: #6a8d64;
+}
+
+.status-reserved {
+  background-color: #f3e4c3;
+  color: #6b4914;
+  border-color: #b99a50;
+}
+
+.status-exchanged {
+  background-color: #e6e3ef;
+  color: #3a2d5a;
+  border-color: #7c6ca1;
+}
+
+.status-exchange-pending {
+  background-color: #ebe3d0;
+  color: #5a4218;
+  border-color: #9e7e40;
+}
+
+.status-checkedout,
+.status-borrowed {
+  background-color: #f2deda;
+  color: #6f271e;
+  border-color: #a15a51;
+}
+
+.book-cover-photo {
+  position: relative;
+  width: 146px;
+  height: 212px;
+  padding: 0;
+  border: 2px solid var(--walnut);
+  border-right: 3px solid #e6d7b7;
+  box-shadow:
+    -4px 0 8px rgba(0, 0, 0, 0.35),
+    6px 10px 18px rgba(15, 6, 3, 0.55);
+  overflow: hidden;
+  background: var(--walnut);
+}
+
+.book-cover-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tag-chip {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 1px 7px;
+  margin-right: 4px;
+  margin-bottom: 3px;
+  background: var(--parchment);
+  border: 1px solid rgba(121, 84, 56, 0.45);
+  color: var(--walnut);
+}
+
+.book-view-link {
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--mahogany);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+}
+
+/* ==========================================================================
+   Donate & Exchange Side-by-Side Parchment Sections
+   ========================================================================== */
+
+.parchment-duo-section {
+  padding: 26px 0 46px;
+}
+
+.parchment-duo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px;
+}
+
+.parchment-card {
+  position: relative;
+  background-color: var(--parchment);
+  background-image: radial-gradient(
+    circle at 50% 35%,
+    rgba(255, 248, 233, 0.65),
+    rgba(244, 232, 204, 0.95)
+  );
+  border: 2px solid var(--antique-wood);
+  padding: 36px 34px;
+  text-align: center;
+  box-shadow: var(--shadow-soft);
+}
+
+.parchment-card::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(185, 154, 80, 0.65);
+  pointer-events: none;
+}
+
+.parchment-card-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.parchment-ornament {
+  font-family: var(--font-heading);
+  font-size: 1.3rem;
+  color: var(--antique-wood);
+  margin-bottom: 8px;
+  letter-spacing: 0.25em;
+}
+
+.parchment-card h2 {
+  font-size: 2rem;
+  color: var(--mahogany);
+  margin-bottom: 12px;
+}
+
+.parchment-card p {
+  font-size: 0.98rem;
+  color: var(--ink-muted);
+  max-width: 400px;
+  margin: 0 auto 24px;
+}
+
+.parchment-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   Purpose of the Community Library Section
+   ========================================================================== */
+
+.purpose-section {
+  padding: 12px 0 60px;
+}
+
+.purpose-frame {
+  max-width: 860px;
+  margin: 0 auto;
+  position: relative;
+  background-color: var(--parchment);
+  border: 2px solid var(--walnut);
+  padding: 42px 44px;
+  text-align: center;
+  box-shadow: var(--shadow-soft);
+}
+
+.purpose-frame::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1.5px double var(--gold);
+  pointer-events: none;
+}
+
+.purpose-frame h2 {
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  color: var(--mahogany);
+  margin-bottom: 14px;
+}
+
+.purpose-frame p {
+  font-size: 1.03rem;
+  color: var(--ink);
+  max-width: 680px;
+  margin: 0 auto;
+  line-height: 1.82;
+}
+
+/* ==========================================================================
+   Inner Pages & Catalog / Forms / Ledgers
+   ========================================================================== */
+
+.page-banner {
+  background-color: var(--parchment);
+  border-bottom: 2px solid var(--antique-wood);
+  padding: 36px 0 32px;
+  text-align: center;
+}
+
+.page-banner h1 {
+  font-size: clamp(2rem, 3.6vw, 2.8rem);
+  color: var(--mahogany);
+  margin-bottom: 8px;
+}
+
+.page-banner p {
+  max-width: 650px;
+  margin: 0 auto;
+  color: var(--ink-muted);
+}
+
+.page-section {
+  padding: 40px 0 60px;
+}
+
+.filter-toolbar {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  gap: 12px;
+  background-color: var(--parchment);
+  border: 1.5px solid var(--antique-wood);
+  padding: 18px;
+  margin-bottom: 28px;
+  align-items: end;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 24px;
+}
+
+.two-col-layout {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.vintage-panel {
+  background-color: var(--parchment);
+  border: 2px solid var(--antique-wood);
+  padding: 28px 30px;
+  box-shadow: var(--shadow-soft);
+  position: relative;
+}
+
+.vintage-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(185, 154, 80, 0.45);
+  pointer-events: none;
+}
+
+.vintage-panel-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.ledger-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ledger-item {
+  background-color: var(--cream);
+  border: 1px solid rgba(121, 84, 56, 0.42);
+  border-left: 4px solid var(--walnut);
+  padding: 14px 16px;
+}
+
+.ledger-item h3 {
+  font-size: 1.2rem;
+  margin-bottom: 4px;
+}
+
+.ledger-meta {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin: 28px 0;
+}
+
+.stat-box {
+  background-color: var(--parchment);
+  border: 1.5px solid var(--antique-wood);
+  padding: 20px 14px;
+  text-align: center;
+}
+
+.stat-number {
+  font-family: var(--font-heading);
+  font-size: 2.3rem;
+  font-weight: 700;
+  color: var(--mahogany);
+  line-height: 1.1;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  margin-top: 6px;
+}
+
+/* Forms */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.form-group-full {
+  grid-column: 1 / -1;
+}
+
+.form-label {
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.form-control {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  color: var(--ink);
+  background-color: #fffdf7;
+  border: 1.5px solid var(--antique-wood);
+}
+
+.form-control:focus {
+  outline: 2px solid var(--gold);
+  border-color: var(--mahogany);
+}
+
+textarea.form-control {
+  resize: vertical;
+  min-height: 90px;
+}
+
+.field-error {
+  font-size: 0.8rem;
+  color: var(--error-text);
+  min-height: 1.1em;
+}
+
+.alert {
+  padding: 12px 15px;
+  border: 1.5px solid transparent;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
+}
+
+.alert-success {
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+.alert-error {
+  background-color: var(--error-bg);
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.alert-info {
+  background-color: var(--parchment);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.demo-credentials-box {
+  background-color: var(--cream);
+  border: 1px dashed var(--antique-wood);
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
+}
+
+/* ==========================================================================
+   Modals (BookDetails, Donate, Exchange, Login, Sign Up)
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(25, 11, 6, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1200;
+  overflow-y: auto;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background-color: var(--cream);
+  border: 3px solid var(--mahogany);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  padding: 28px 30px;
+}
+
+.modal-dialog::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(185, 154, 80, 0.65);
+  pointer-events: none;
+}
+
+.modal-content-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1.5px solid rgba(121, 84, 56, 0.35);
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+}
+
+.modal-title {
+  font-size: 1.85rem;
+  color: var(--mahogany);
+  margin: 0;
+}
+
+.modal-close {
+  background: var(--parchment);
+  border: 1.5px solid var(--antique-wood);
+  color: var(--mahogany);
+  width: 34px;
+  height: 34px;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.modal-close:hover {
+  background: var(--mahogany);
+  color: var(--cream);
+}
+
+.book-details-layout {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 26px;
+  align-items: start;
+}
+
+.book-details-cover-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.book-details-cover-wrap .book-cover {
+  width: 168px;
+  height: 242px;
+}
+
+.book-meta-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.book-details-desc {
+  background: var(--parchment);
+  border-left: 3px solid var(--gold);
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  font-size: 0.93rem;
+}
+
+.reserve-confirm-box {
+  background-color: var(--parchment);
+  border: 1.5px solid var(--antique-wood);
+  padding: 16px;
+  margin-top: 12px;
+}
+
+.modal-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* ==========================================================================
+   Dark Wooden Footer
+   ========================================================================== */
+
+.site-footer {
+  background-color: var(--mahogany);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 248, 233, 0.015) 0px,
+      rgba(255, 248, 233, 0.015) 2px,
+      transparent 2px,
+      transparent 12px
+    ),
+    linear-gradient(180deg, #3b1c11 0%, #2b130b 100%);
+  border-top: 3px solid var(--gold);
+  color: var(--parchment);
+  padding: 36px 0 28px;
+  margin-top: auto;
+}
+
+.footer-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(185, 154, 80, 0.28);
+}
+
+.footer-title {
+  font-family: var(--font-heading);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--cream);
+  margin-bottom: 4px;
+}
+
+.footer-tagline {
+  font-size: 0.85rem;
+  color: #d7c7a6;
+  margin: 0;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.footer-links a {
+  color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.footer-links a:hover {
+  color: var(--gold-soft);
+  text-decoration: underline;
+}
+
+.footer-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.footer-bottom {
+  padding-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: #cab995;
+}
+
+/* ==========================================================================
+   Phone Input (+91), Private Messaging Thread, Account & Librarian Portal
+   ========================================================================== */
+
+.phone-input-group {
+  display: flex;
+  align-items: stretch;
+}
+
+.phone-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  background-color: var(--parchment);
+  border: 1.5px solid var(--antique-wood);
+  border-right: none;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--mahogany);
+}
+
+.phone-input-group .form-control {
+  flex: 1;
+}
+
+.notif-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  margin-left: 4px;
+  background-color: #9e3124;
+  color: var(--cream);
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid var(--gold);
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 16px;
+  background-color: var(--cream);
+  border: 1.5px solid var(--antique-wood);
+  margin-bottom: 16px;
+}
+
+.chat-bubble {
+  max-width: 82%;
+  padding: 11px 14px;
+  background-color: var(--parchment);
+  border: 1px solid var(--antique-wood);
+  border-left: 4px solid var(--antique-wood);
+  align-self: flex-start;
+}
+
+.chat-bubble-mine {
+  background-color: #efe2c4;
+  border-left: 1px solid var(--antique-wood);
+  border-right: 4px solid var(--mahogany);
+  align-self: flex-end;
+}
+
+.chat-meta {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.account-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid rgba(121, 84, 56, 0.35);
+}
+
+.account-section-nav a {
+  padding: 6px 13px;
+  background: var(--parchment);
+  border: 1px solid var(--antique-wood);
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--mahogany);
+}
+
+.account-section-nav a:hover {
+  background: #ead7ad;
+}
+
+.exchange-card-cover {
+  width: 78px;
+  height: 108px;
+  object-fit: cover;
+  border: 1.5px solid var(--antique-wood);
+  flex-shrink: 0;
+}
+
+/* Librarian Portal Shell */
+.librarian-shell {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  min-height: calc(100vh - 140px);
+}
+
+.librarian-sidebar {
+  background-color: var(--mahogany);
+  background-image: linear-gradient(180deg, #3c1d12 0%, #2a120a 100%);
+  border-right: 3px solid var(--gold);
+  padding: 22px 16px;
+  color: var(--parchment);
+}
+
+.librarian-sidebar-title {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+  border-bottom: 1px solid rgba(185, 154, 80, 0.35);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.librarian-nav {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.librarian-nav a {
+  display: block;
+  padding: 9px 12px;
+  color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  font-weight: 600;
+  border-left: 3px solid transparent;
+}
+
+.librarian-nav a:hover,
+.librarian-nav a.active {
+  background-color: rgba(185, 154, 80, 0.16);
+  border-left-color: var(--gold);
+  color: var(--cream);
+}
+
+.librarian-main {
+  padding: 28px 30px 48px;
+  min-width: 0;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1.5px solid var(--antique-wood);
+  background: var(--cream);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(121, 84, 56, 0.28);
+  vertical-align: top;
+}
+
+.data-table th {
+  background-color: var(--parchment);
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--mahogany);
+  border-bottom: 2px solid var(--antique-wood);
+}
+
+.data-table tr:hover td {
+  background-color: rgba(244, 232, 204, 0.35);
+}
+
+.report-bar-track {
+  width: 100%;
+  height: 10px;
+  background: var(--parchment);
+  border: 1px solid var(--antique-wood);
+  margin-top: 4px;
+}
+
+.report-bar-fill {
+  height: 100%;
+  background: var(--walnut);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .hero-grid,
+  .parchment-duo-grid,
+  .two-col-layout,
+  .librarian-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .librarian-sidebar {
+    border-right: none;
+    border-bottom: 3px solid var(--gold);
+  }
+
+  .librarian-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .filter-toolbar {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .mobile-menu-toggle {
+    display: inline-block;
+  }
+
+  .header-nav-bar {
+    display: none;
+  }
+
+  .header-nav-bar.open {
+    display: block;
+    border-top: 1px solid rgba(185, 154, 80, 0.25);
+  }
+
+  .header-nav-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nav-links {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .nav-links a {
+    width: 100%;
+    padding: 8px 4px;
+  }
+
+  .auth-actions {
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid rgba(185, 154, 80, 0.2);
+  }
+
+  .wooden-bookcase {
+    padding: 20px 18px 0;
+  }
+
+  .shelf-ledge {
+    margin: 0 -18px;
+  }
+
+  .shelf-arrow {
+    display: none;
+  }
+
+  .book-details-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid,
+  .filter-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .purpose-frame {
+    padding: 28px 22px;
+  }
+
+  .hero-search-form {
+    flex-direction: column;
+  }
+
+  .hero-search-btn {
+    border-left: none;
+    border-top: 2px solid var(--walnut);
+  }
+}

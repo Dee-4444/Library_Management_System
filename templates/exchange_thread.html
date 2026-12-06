@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Exchange Conversation | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>Exchange Thread: {{ offer.offered_title }}</h1>
+      <p>Coordinate book condition, meetup location, and completion confirmation privately between both readers.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container two-col-layout">
+      <!-- Exchange Details & Action Controls -->
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+            <h2 style="font-size: 1.65rem; color: var(--mahogany); margin: 0;">Swap Summary</h2>
+            <span class="status-badge {% if exchange_request.status == 'Completed' %}status-exchanged{% elif exchange_request.status == 'Accepted' %}status-available{% elif exchange_request.status == 'Declined' %}status-borrowed{% else %}status-exchange-pending{% endif %}">
+              Request: {{ exchange_request.status }}
+            </span>
+          </div>
+
+          <div id="thread-action-feedback"></div>
+
+          <ul class="ledger-list" style="margin-bottom: 18px;">
+            <li class="ledger-item">
+              <h3>Offered Book: {{ offer.offered_title }}</h3>
+              <p class="ledger-meta">By {{ offer.author }} &bull; {{ offer.category }} &bull; Condition: {{ offer.book_condition }}</p>
+              <p style="margin-bottom: 4px; font-size: 0.88rem;"><strong>Owner:</strong> {{ offer.owner_name }}</p>
+              <p style="margin-bottom: 0; font-size: 0.88rem;"><strong>Preferred Location:</strong> {{ offer.preferred_location or 'Neighborhood Commons' }}</p>
+            </li>
+            <li class="ledger-item">
+              <h3>Return Book Offered: {{ exchange_request.offered_return_title }}</h3>
+              <p class="ledger-meta">By {{ exchange_request.offered_return_author or 'Unknown' }} &bull; Condition: {{ exchange_request.offered_return_condition }}</p>
+              <p style="margin-bottom: 0; font-size: 0.88rem;">
+                <strong>Interested Reader:</strong> {{ exchange_request.requester_name }}
+                {% if exchange_request.offered_return_description %}<br>{{ exchange_request.offered_return_description }}{% endif %}
+              </p>
+            </li>
+            <li class="ledger-item">
+              <h3>Contact Privacy &amp; Phone Numbers</h3>
+              {% if contacts_unlocked %}
+                <p style="margin-bottom: 4px; font-size: 0.88rem;">
+                  <strong>Owner ({{ offer.owner_name }}) Phone:</strong> <code>{{ offer.contact_phone }}</code>
+                </p>
+                <p style="margin-bottom: 0; font-size: 0.88rem;">
+                  <strong>Requester ({{ exchange_request.requester_name }}) Phone:</strong> <code>{{ exchange_request.requester_phone }}</code>
+                </p>
+              {% else %}
+                <p style="margin-bottom: 0; font-size: 0.86rem; color: var(--ink-muted);">
+                  Phone numbers remain private until the book owner accepts this exchange request. Use the message thread on the right to coordinate first.
+                </p>
+              {% endif %}
+            </li>
+          </ul>
+
+          <div class="modal-actions-row">
+            {% if is_owner and exchange_request.status == 'Pending' %}
+              <button type="button" class="btn btn-primary btn-sm" data-exchange-action="accept-request" data-target-id="{{ exchange_request.id }}">Accept Request</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" data-exchange-action="decline-request" data-target-id="{{ exchange_request.id }}">Decline Request</button>
+            {% endif %}
+
+            {% if is_requester and exchange_request.status == 'Pending' %}
+              <button type="button" class="btn btn-danger-outline btn-sm" data-exchange-action="cancel-request" data-target-id="{{ exchange_request.id }}">Cancel Request</button>
+            {% endif %}
+
+            {% if exchange_request.status == 'Accepted' %}
+              {% if (is_owner and not exchange_request.owner_confirmed) or (is_requester and not exchange_request.requester_confirmed) %}
+                <button type="button" class="btn btn-primary btn-sm" data-exchange-action="complete-exchange" data-target-id="{{ exchange_request.id }}">Confirm Exchange Completed</button>
+              {% else %}
+                <span class="status-badge status-reserved">You confirmed completion &mdash; waiting for partner</span>
+              {% endif %}
+            {% endif %}
+
+            <a href="{{ url_for('account_page') }}" class="btn btn-secondary btn-sm">Back to My Account</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Private Conversation Panel -->
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 14px;">Private Exchange Conversation</h2>
+          <div class="chat-thread" id="exchange-chat-thread" data-request-id="{{ exchange_request.id }}">
+            {% for m in messages %}
+              <div class="chat-bubble {% if m.sender_user_id == current_user.id %}chat-bubble-mine{% endif %}">
+                <div class="chat-meta"><strong>{{ m.sender_name }}</strong> &bull; {{ m.created_at[:16].replace('T', ' ') }} UTC</div>
+                <div>{{ m.message_text }}</div>
+              </div>
+            {% else %}
+              <p style="color: var(--ink-muted); font-style: italic;">No messages yet.</p>
+            {% endfor %}
+          </div>
+
+          {% if exchange_request.status not in ('Declined', 'Cancelled') %}
+            <div id="thread-message-feedback"></div>
+            <form id="exchange-message-form">
+              <div class="form-group">
+                <label class="form-label" for="exchange-message-input">Write a Message</label>
+                <textarea class="form-control" id="exchange-message-input" placeholder="Discuss book condition, pickup spot, and time..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Send Message</button>
+            </form>
+          {% else %}
+            <div class="alert alert-info">This exchange request is {{ exchange_request.status }}; messaging is closed.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

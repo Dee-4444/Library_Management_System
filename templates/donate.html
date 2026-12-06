@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Donate Books | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>Donate Books</h1>
+      <p>Give your pre-loved books a new home. Every donated volume is added directly to our neighborhood Browse Books shelf.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container two-col-layout">
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <h2 style="font-size: 1.8rem; color: var(--mahogany); margin-bottom: 14px;">Book Donation Slip</h2>
+          <div id="donate-page-feedback"></div>
+          <form id="donate-page-form" class="js-donate-form" novalidate>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="page-donate-title">Book Title *</label>
+                <input class="form-control" type="text" id="page-donate-title" name="book_title" placeholder="e.g. Sense and Sensibility" required>
+                <span class="field-error" data-error-for="book_title"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="page-donate-author">Author *</label>
+                <input class="form-control" type="text" id="page-donate-author" name="author" placeholder="e.g. Jane Austen" required>
+                <span class="field-error" data-error-for="author"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="page-donate-category">Category *</label>
+                <select class="form-control" id="page-donate-category" name="category" required>
+                  <option value="">Select category</option>
+                  {% for cat in active_categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                  {% endfor %}
+                </select>
+                <span class="field-error" data-error-for="category"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="page-donate-condition">Book Condition *</label>
+                <select class="form-control" id="page-donate-condition" name="book_condition" required>
+                  <option value="">Select condition</option>
+                  <option>Like New</option>
+                  <option>Good</option>
+                  <option>Fair</option>
+                  <option>Vintage / Worn</option>
+                </select>
+                <span class="field-error" data-error-for="book_condition"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="page-donate-donor">Donor Name *</label>
+                <input class="form-control" type="text" id="page-donate-donor" name="donor_name" value="{{ current_user.full_name if current_user else '' }}" placeholder="Your full name" required>
+                <span class="field-error" data-error-for="donor_name"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="page-donate-contact">Contact Information *</label>
+                <input class="form-control" type="text" id="page-donate-contact" name="contact_info" value="{{ current_user.email if current_user else '' }}" placeholder="Email or phone number" required>
+                <span class="field-error" data-error-for="contact_info"></span>
+              </div>
+              <div class="form-group form-group-full">
+                <label class="form-label" for="page-donate-desc">Additional Description</label>
+                <textarea class="form-control" id="page-donate-desc" name="additional_description" placeholder="Edition details, binding condition, or a note for the next reader"></textarea>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Donate Book</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <h2 style="font-size: 1.8rem; color: var(--mahogany); margin-bottom: 14px;">Recent Community Donations</h2>
+          <ul class="ledger-list" id="donations-ledger-list">
+            {% for d in donations %}
+              <li class="ledger-item">
+                <h3>{{ d.book_title }}</h3>
+                <p class="ledger-meta">By {{ d.author }} &bull; {{ d.category }} &bull; Condition: {{ d.book_condition }}</p>
+                <p style="margin-bottom: 0; font-size: 0.88rem;">
+                  Donated by <strong>{{ d.donor_name }}</strong>
+                  {% if d.additional_description %} &mdash; {{ d.additional_description }}{% endif %}
+                </p>
+              </li>
+            {% else %}
+              <li class="ledger-item">No donations logged yet. Be the first neighbor to contribute!</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

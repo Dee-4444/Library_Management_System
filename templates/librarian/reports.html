@@ -1,0 +1,108 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Reports | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Library Reports &amp; Analytics</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Summary of total holdings ({{ total_books }} active volumes), borrowing trends, popular categories, overdue loans, exchanges, and donations.</p>
+
+  <div class="two-col-layout" style="margin-bottom: 28px;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Most Borrowed Books</h2>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr><th>Title</th><th>Category</th><th>Borrow Count</th></tr>
+            </thead>
+            <tbody>
+              {% for b in most_borrowed %}
+                <tr>
+                  <td><strong>{{ b.title }}</strong><br><small>{{ b.author }}</small></td>
+                  <td>{{ b.category }}</td>
+                  <td><strong>{{ b.borrow_count }}</strong></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Most Popular Categories</h2>
+        {% set max_cat = popular_categories[0].book_count if popular_categories else 1 %}
+        <ul class="ledger-list">
+          {% for c in popular_categories %}
+            <li class="ledger-item">
+              <div style="display: flex; justify-content: space-between;">
+                <strong>{{ c.category }}</strong>
+                <span>{{ c.book_count }} volumes</span>
+              </div>
+              <div class="report-bar-track">
+                <div class="report-bar-fill" style="width: {{ ((c.book_count / max_cat) * 100) | round(0) }}%;"></div>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col-layout" style="margin-bottom: 28px;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Currently Borrowed ({{ currently_borrowed|length }})</h2>
+        <ul class="ledger-list">
+          {% for b in currently_borrowed %}
+            <li class="ledger-item"><strong>{{ b.book_title }}</strong> &mdash; {{ b.borrower_name }} (Due {{ b.due_date[:10] if b.due_date else 'N/A' }})</li>
+          {% else %}
+            <li class="ledger-item">No books currently checked out.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: #8b3228; margin-bottom: 12px;">Overdue Books ({{ overdue_books|length }})</h2>
+        <ul class="ledger-list">
+          {% for o in overdue_books %}
+            <li class="ledger-item" style="border-left-color: #8b3228;"><strong>{{ o.book_title }}</strong> &mdash; {{ o.borrower_name }} (Was due {{ o.due_date[:10] }})</li>
+          {% else %}
+            <li class="ledger-item">No overdue books!</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col-layout">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Completed Exchanges ({{ completed_exchanges|length }})</h2>
+        <ul class="ledger-list">
+          {% for ex in completed_exchanges %}
+            <li class="ledger-item"><strong>{{ ex.offered_title }}</strong> &bull; {{ ex.category }} (by {{ ex.owner_name }})</li>
+          {% else %}
+            <li class="ledger-item">No completed exchanges yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h2 style="font-size: 1.5rem; color: var(--mahogany); margin-bottom: 12px;">Recent Donation Activity ({{ recent_donations|length }})</h2>
+        <ul class="ledger-list">
+          {% for d in recent_donations %}
+            <li class="ledger-item"><strong>{{ d.book_title }}</strong> by {{ d.author }} &mdash; Donated by {{ d.donor_name }}</li>
+          {% else %}
+            <li class="ledger-item">No donations yet.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+{% endblock %}

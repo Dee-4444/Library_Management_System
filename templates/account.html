@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}My Books &amp; Account | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>{% if user %}Welcome, {{ user.full_name }}{% else %}Reader Ledger{% endif %}</h1>
+      <p>
+        {% if user %}
+          {{ user.email }}{% if user.neighborhood %} &bull; Reading Circle: {{ user.neighborhood }}{% endif %}
+        {% else %}
+          Viewing reservations placed during your current reading session. Sign in to unlock full exchange tracking and messaging.
+        {% endif %}
+      </p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container">
+      {% if user %}
+        <nav class="account-section-nav" aria-label="Account sections">
+          <a href="#profile">My Profile</a>
+          <a href="#notifications">Notifications ({{ unread_notifications_count }})</a>
+          <a href="#reservations">My Reservations ({{ reserved_books|length }})</a>
+          <a href="#borrowed">Currently Borrowed ({{ currently_borrowed|length }})</a>
+          <a href="#my-offers">My Exchange Offers ({{ my_offers|length }})</a>
+          <a href="#exchange-received">Requests Received ({{ requests_received|length }})</a>
+          <a href="#exchange-sent">Requests Sent ({{ requests_sent|length }})</a>
+          <a href="#conversations">My Conversations ({{ conversations|length }})</a>
+          <a href="#completed-exchanges">Completed Exchanges ({{ completed_exchanges|length }})</a>
+          <a href="#my-donations">My Donations ({{ my_donations|length }})</a>
+        </nav>
+      {% endif %}
+
+      <div id="account-action-feedback"></div>
+
+      {% if user %}
+        <div class="two-col-layout" style="margin-bottom: 28px;">
+          <!-- My Profile -->
+          <div class="vintage-panel" id="profile">
+            <div class="vintage-panel-inner">
+              <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 12px;">My Profile</h2>
+              <div id="profile-feedback"></div>
+              <form id="account-profile-form">
+                <div class="form-group">
+                  <label class="form-label" for="prof-name">Full Name *</label>
+                  <input class="form-control" type="text" id="prof-name" name="full_name" value="{{ user.full_name }}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="prof-email">Email</label>
+                  <input class="form-control" type="email" id="prof-email" value="{{ user.email }}" disabled>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="prof-neighborhood">Neighborhood / Reading Group</label>
+                  <input class="form-control" type="text" id="prof-neighborhood" name="neighborhood" value="{{ user.neighborhood }}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="prof-phone">Indian Mobile (+91XXXXXXXXXX)</label>
+                  <div class="phone-input-group">
+                    <span class="phone-prefix">+91</span>
+                    <input class="form-control" type="tel" id="prof-phone" name="phone" value="{{ user.phone[3:] if user.phone and user.phone.startswith('+91') else user.phone }}" placeholder="9876543210 (10 digits)">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Notifications -->
+          <div class="vintage-panel" id="notifications">
+            <div class="vintage-panel-inner">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+                <h2 style="font-size: 1.65rem; color: var(--mahogany); margin: 0;">Notifications</h2>
+                {% if unread_notifications_count > 0 %}
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-mark-notifications-read">Mark All Read</button>
+                {% endif %}
+              </div>
+              <ul class="ledger-list">
+                {% for n in notifications %}
+                  <li class="ledger-item" style="{% if not n.is_read %}border-left-color: var(--gold); background-color: #fff6df;{% endif %}">
+                    <div style="display: flex; justify-content: space-between; gap: 8px;">
+                      <strong>{{ n.title }}</strong>
+                      {% if not n.is_read %}<span class="status-badge status-reserved">New</span>{% endif %}
+                    </div>
+                    <p style="font-size: 0.86rem; margin: 4px 0 6px;">{{ n.body }}</p>
+                    {% if n.link %}
+                      <a href="{{ n.link }}" class="book-view-link">Open &rarr;</a>
+                    {% endif %}
+                  </li>
+                {% else %}
+                  <li class="ledger-item">No notifications yet.</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- My Reservations -->
+      <div class="vintage-panel" id="reservations" style="margin-bottom: 28px;">
+        <div class="vintage-panel-inner">
+          <h2 style="font-size: 1.75rem; color: var(--mahogany); margin-bottom: 14px;">My Reservations</h2>
+          <div class="catalog-grid" id="account-reservations-grid">
+            {% for book in reserved_books %}
+              <article class="book-card book-card-catalog" data-account-book-id="{{ book.id }}">
+                {% if book.cover_image %}
+                  <div class="book-cover-photo">
+                    <img src="{{ url_for('static', filename=book.cover_image) }}" alt="{{ book.title }}">
+                  </div>
+                {% else %}
+                  <div class="book-cover cover-{{ book.cover_theme }}">
+                    <span class="book-cover-category">{{ book.category }}</span>
+                    <span class="book-cover-title">{{ book.title }}</span>
+                    <span class="book-cover-ornament" aria-hidden="true">&#10086;</span>
+                    <span class="book-cover-author">{{ book.author }}</span>
+                  </div>
+                {% endif %}
+                <div class="book-plaque">
+                  <h3 class="book-plaque-title">{{ book.title }}</h3>
+                  <p class="book-plaque-author">{{ book.author }}</p>
+                  <div class="book-plaque-footer">
+                    <span class="status-badge status-reserved">Reserved by You</span>
+                    <button type="button" class="btn btn-secondary btn-sm js-account-open-book" data-book-id="{{ book.id }}">Manage Hold</button>
+                  </div>
+                </div>
+              </article>
+            {% else %}
+              <p style="color: var(--ink-muted); grid-column: 1 / -1;">
+                You currently have no active book reservations. Visit the <a href="{{ url_for('books_page') }}" style="text-decoration: underline;">Book Catalog</a> to reserve a title.
+              </p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      {% if user %}
+        <!-- Currently Borrowed Books -->
+        <div class="vintage-panel" id="borrowed" style="margin-bottom: 28px;">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.7rem; color: var(--mahogany); margin-bottom: 12px;">Currently Borrowed Books</h2>
+            <ul class="ledger-list">
+              {% for b in currently_borrowed %}
+                <li class="ledger-item">
+                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <div>
+                      <strong>{{ b.book_title }}</strong> by {{ b.book_author }}
+                      <div class="ledger-meta">Checked out: {{ b.checkout_date[:10] if b.checkout_date else 'N/A' }} &bull; Due date: {{ b.due_date[:10] if b.due_date else 'N/A' }}</div>
+                    </div>
+                    {% if b.is_overdue %}
+                      <span class="status-badge status-borrowed">Overdue &mdash; Please Return</span>
+                    {% else %}
+                      <span class="status-badge status-reserved">Borrowed</span>
+                    {% endif %}
+                  </div>
+                </li>
+              {% else %}
+                <li class="ledger-item">You have no books currently checked out.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <!-- My Exchange Offers & Exchange Requests Received -->
+        <div class="two-col-layout" style="margin-bottom: 28px;">
+          <div class="vintage-panel" id="my-offers">
+            <div class="vintage-panel-inner">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="font-size: 1.65rem; color: var(--mahogany); margin: 0;">My Exchange Offers</h2>
+                <a href="{{ url_for('exchange_page') }}" class="btn btn-secondary btn-sm">Post Offer</a>
+              </div>
+              <ul class="ledger-list">
+                {% for o in my_offers %}
+                  <li class="ledger-item">
+                    <h3>{{ o.offered_title }}</h3>
+                    <p class="ledger-meta">Status: <strong>{{ o.status }}</strong> &bull; Seeking: {{ o.desired_book }} &bull; Pending Requests: {{ o.pending_count }}</p>
+                    {% if o.status in ('Open', 'Requested') %}
+                      <button type="button" class="btn btn-danger-outline btn-sm" data-exchange-action="cancel-offer" data-target-id="{{ o.id }}">Withdraw Offer</button>
+                    {% endif %}
+                  </li>
+                {% else %}
+                  <li class="ledger-item">You have not posted any active exchange offers.</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+
+          <div class="vintage-panel" id="exchange-received">
+            <div class="vintage-panel-inner">
+              <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 12px;">Exchange Requests Received</h2>
+              <ul class="ledger-list">
+                {% for r in requests_received %}
+                  <li class="ledger-item">
+                    <h3>For "{{ r.offered_title }}" &larr; Offering "{{ r.offered_return_title }}"</h3>
+                    <p class="ledger-meta">
+                      From: <strong>{{ r.requester_name }}</strong> &bull; Condition: {{ r.offered_return_condition }} &bull; Status: <strong>{{ r.status }}</strong>
+                      {% if r.requester_phone %}<br>Phone: <code>{{ r.requester_phone }}</code>{% endif %}
+                    </p>
+                    <p style="font-size: 0.85rem; margin-bottom: 8px;">"{{ r.message }}"</p>
+                    <div class="modal-actions-row">
+                      <a href="{{ url_for('exchange_thread_page', req_id=r.id) }}" class="btn btn-secondary btn-sm">Open Conversation</a>
+                      {% if r.status == 'Pending' %}
+                        <button type="button" class="btn btn-primary btn-sm" data-exchange-action="accept-request" data-target-id="{{ r.id }}">Accept</button>
+                        <button type="button" class="btn btn-danger-outline btn-sm" data-exchange-action="decline-request" data-target-id="{{ r.id }}">Decline</button>
+                      {% elif r.status == 'Accepted' and not r.owner_confirmed %}
+                        <button type="button" class="btn btn-primary btn-sm" data-exchange-action="complete-exchange" data-target-id="{{ r.id }}">Mark Completed</button>
+                      {% endif %}
+                    </div>
+                  </li>
+                {% else %}
+                  <li class="ledger-item">No exchange requests received yet.</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exchange Requests Sent & My Conversations -->
+        <div class="two-col-layout" style="margin-bottom: 28px;">
+          <div class="vintage-panel" id="exchange-sent">
+            <div class="vintage-panel-inner">
+              <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 12px;">Exchange Requests Sent</h2>
+              <ul class="ledger-list">
+                {% for s in requests_sent %}
+                  <li class="ledger-item">
+                    <h3>Requested "{{ s.offered_title }}" (Offering "{{ s.offered_return_title }}")</h3>
+                    <p class="ledger-meta">Owner: {{ s.owner_name }} &bull; Status: <strong>{{ s.status }}</strong></p>
+                    <div class="modal-actions-row">
+                      <a href="{{ url_for('exchange_thread_page', req_id=s.id) }}" class="btn btn-secondary btn-sm">Open Conversation</a>
+                      {% if s.status == 'Pending' %}
+                        <button type="button" class="btn btn-danger-outline btn-sm" data-exchange-action="cancel-request" data-target-id="{{ s.id }}">Cancel Request</button>
+                      {% elif s.status == 'Accepted' and not s.requester_confirmed %}
+                        <button type="button" class="btn btn-primary btn-sm" data-exchange-action="complete-exchange" data-target-id="{{ s.id }}">Mark Completed</button>
+                      {% endif %}
+                    </div>
+                  </li>
+                {% else %}
+                  <li class="ledger-item">You have not sent any exchange requests yet.</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+
+          <div class="vintage-panel" id="conversations">
+            <div class="vintage-panel-inner">
+              <h2 style="font-size: 1.65rem; color: var(--mahogany); margin-bottom: 12px;">My Conversations</h2>
+              <ul class="ledger-list">
+                {% for c in conversations %}
+                  <li class="ledger-item">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                      <strong>{{ c.offered_title }} &harr; {{ c.offered_return_title }}</strong>
+                      <span class="status-badge status-exchange-pending">{{ c.request_status }}</span>
+                    </div>
+                    <p class="ledger-meta" style="margin-top: 4px;">
+                      With: {{ c.requester_name if c.owner_user_id == user.id else c.owner_name }}
+                      {% if c.last_message %}<br>Latest: "{{ c.last_message[:80] }}"{% endif %}
+                    </p>
+                    <a href="{{ url_for('exchange_thread_page', req_id=c.request_id) }}" class="btn btn-primary btn-sm">Open Conversation</a>
+                  </li>
+                {% else %}
+                  <li class="ledger-item">No active exchange conversations.</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Completed Exchanges & My Donations -->
+      <div class="two-col-layout">
+        <div class="vintage-panel" id="completed-exchanges">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.6rem; color: var(--mahogany); margin-bottom: 12px;">Completed Exchanges</h2>
+            <ul class="ledger-list">
+              {% for e in completed_exchanges %}
+                <li class="ledger-item">
+                  <h3>{{ e.offered_title }}{% if e.offered_return_title %} &harr; {{ e.offered_return_title }}{% endif %}</h3>
+                  <p class="ledger-meta">Status: Completed &bull; Category: {{ e.category }}</p>
+                </li>
+              {% else %}
+                <li class="ledger-item">No completed exchanges in your history yet.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <div class="vintage-panel" id="my-donations">
+          <div class="vintage-panel-inner">
+            <h2 style="font-size: 1.6rem; color: var(--mahogany); margin-bottom: 12px;">My Donations</h2>
+            <ul class="ledger-list">
+              {% for d in my_donations %}
+                <li class="ledger-item">
+                  <h3>{{ d.book_title }}</h3>
+                  <p class="ledger-meta">By {{ d.author }} &bull; {{ d.category }} &bull; Condition: {{ d.book_condition }}</p>
+                </li>
+              {% else %}
+                <li class="ledger-item">No recorded donations yet.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script type="application/json" id="initial-books-data">{{ reserved_books | tojson }}</script>
+{% endblock %}

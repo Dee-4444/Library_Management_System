@@ -1,0 +1,43 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Librarian Login | Digital Public Library{% endblock %}
+
+{% block auth_content %}
+  <div style="max-width: 500px; margin: 0 auto;">
+    <div class="vintage-panel">
+      <div class="vintage-panel-inner">
+        <h1 style="font-size: 2rem; color: var(--mahogany); margin-bottom: 8px;">Librarian Portal Login</h1>
+        <p style="color: var(--ink-muted); font-size: 0.92rem;">
+          Restricted to authorized library staff. Ordinary reader accounts cannot access librarian management pages.
+        </p>
+
+        {% if needs_setup %}
+          <div class="alert alert-info">
+            No librarian account exists yet in the database.
+            <a href="{{ url_for('librarian.setup') }}" style="text-decoration: underline; font-weight: 700;">Create the first librarian account &rarr;</a>
+          </div>
+        {% endif %}
+
+        {% if error %}
+          <div class="alert alert-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('librarian.login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-group">
+            <label class="form-label" for="lib-email">Librarian Email *</label>
+            <input class="form-control" type="email" id="lib-email" name="email" required placeholder="librarian@library.local">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lib-password">Password *</label>
+            <input class="form-control" type="password" id="lib-password" name="password" required placeholder="Enter librarian password">
+          </div>
+          <div class="modal-actions-row">
+            <button type="submit" class="btn btn-primary">Sign In to Librarian Portal</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">Return to Public Site</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

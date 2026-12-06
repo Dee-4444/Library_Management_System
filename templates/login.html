@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Login | Digital Public Library and Book Exchange System{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <h1>Reader Login</h1>
+      <p>Sign in to view your reserved books, pre-fill donation and exchange slips, and manage your neighborhood reading card.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="container" style="max-width: 520px;">
+      <div class="vintage-panel">
+        <div class="vintage-panel-inner">
+          <div class="demo-credentials-box">
+            <strong>Demo Reader Credentials:</strong><br>
+            Email: <code>reader@library.local</code><br>
+            Password: <code>Library123!</code>
+          </div>
+          <div id="login-page-feedback"></div>
+          <form id="login-page-form" class="js-login-form" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="page-login-email">Email Address *</label>
+              <input class="form-control" type="email" id="page-login-email" name="email" placeholder="reader@library.local" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="page-login-password">Password *</label>
+              <input class="form-control" type="password" id="page-login-password" name="password" placeholder="Enter your password" required>
+            </div>
+            <div class="modal-actions-row">
+              <button type="submit" class="btn btn-primary">Sign In</button>
+              <a href="{{ url_for('signup_page') }}" class="btn btn-secondary">Need a Reader Card? Sign Up</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

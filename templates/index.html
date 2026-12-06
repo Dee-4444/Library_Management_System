@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Digital Public Library and Book Exchange System | Home{% endblock %}
+
+{% block content %}
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="container hero-grid">
+      <div>
+        <span class="hero-eyebrow">Est. Neighborhood Reading Room</span>
+        <h1 class="hero-heading">A Neighborhood Shelf for Every Reader</h1>
+        <p class="hero-description">
+          Welcome to our community library! Discover books, reserve your favourites, and share knowledge with readers around you.
+        </p>
+
+        <form class="hero-search-form" id="hero-search-form" role="search" aria-label="Search library books">
+          <label for="hero-search-input" class="sr-only">Search by title, author, or category</label>
+          <input
+            type="search"
+            id="hero-search-input"
+            class="hero-search-input"
+            placeholder="Search by book title, author, or category..."
+            autocomplete="off"
+          >
+          <button type="submit" class="hero-search-btn">Search</button>
+        </form>
+
+        <div class="hero-search-hints">
+          <span>Try:</span>
+          <button type="button" class="hint-chip" data-search-hint="Jane Austen">Jane Austen</button>
+          <button type="button" class="hint-chip" data-search-hint="Classic">Classic</button>
+          <button type="button" class="hint-chip" data-search-hint="1984">1984</button>
+          <button type="button" class="hint-chip" data-search-hint="Science">Science</button>
+        </div>
+      </div>
+
+      <div>
+        <figure class="hero-photo-frame" style="margin: 0;">
+          <img
+            src="{{ url_for('static', filename='images/hero-library.jpg') }}"
+            alt="Traditional old library with tall wooden bookshelves and warm sunlight streaming across antique volumes"
+            class="hero-photo"
+          >
+          <figcaption class="hero-photo-caption">
+            Shared community volumes &mdash; preserved for neighborhood readers.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dynamic Search Results Band (shown when searching) -->
+  <section class="search-results-band" id="home-search-results-band" style="display: none;" aria-live="polite">
+    <div class="container">
+      <div class="search-results-header">
+        <h2 id="home-search-results-title" style="margin: 0; font-size: 1.65rem;">Search Results</h2>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <a href="{{ url_for('books_page') }}" class="btn btn-secondary btn-sm">Open Full Catalog</a>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-clear-home-search">Clear Search</button>
+        </div>
+      </div>
+      <div class="search-results-grid" id="home-search-results-grid"></div>
+    </div>
+  </section>
+
+  <!-- Browse Books Wooden Shelf Section -->
+  <section class="shelf-section" id="browse-books">
+    <div class="container">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title">Browse Books</h2>
+          <p class="section-subtitle">Click any volume on the shelf to inspect its details, availability, or place a reservation.</p>
+        </div>
+        <a href="{{ url_for('books_page') }}" class="btn btn-secondary btn-sm">Browse All Volumes &rarr;</a>
+      </div>
+
+      <div class="wooden-bookcase">
+        <div class="shelf-track-wrapper">
+          <button type="button" class="shelf-arrow shelf-arrow-left" data-scroll-shelf="browse-shelf-track" data-direction="-1" aria-label="Scroll Browse Books left">&#8249;</button>
+          <div class="shelf-track" id="browse-shelf-track" aria-label="Browse Books Shelf"></div>
+          <button type="button" class="shelf-arrow shelf-arrow-right" data-scroll-shelf="browse-shelf-track" data-direction="1" aria-label="Scroll Browse Books right">&#8250;</button>
+        </div>
+        <div class="shelf-ledge" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reserve Books and Latest Exchanges Wooden Shelf Section -->
+  <section class="shelf-section shelf-section-alt" id="reserve-books">
+    <div class="container">
+      <div class="section-heading-row">
+        <div>
+          <h2 class="section-title">Reserve Books and Latest Exchanges</h2>
+          <p class="section-subtitle">Available neighborhood picks and recently exchanged titles ready to reserve.</p>
+        </div>
+        <a href="{{ url_for('exchange_page') }}" class="btn btn-secondary btn-sm">View Exchange Board &rarr;</a>
+      </div>
+
+      <div class="wooden-bookcase">
+        <div class="shelf-track-wrapper">
+          <button type="button" class="shelf-arrow shelf-arrow-left" data-scroll-shelf="reserve-shelf-track" data-direction="-1" aria-label="Scroll Reserve Books left">&#8249;</button>
+          <div class="shelf-track" id="reserve-shelf-track" aria-label="Reserve Books and Latest Exchanges Shelf"></div>
+          <button type="button" class="shelf-arrow shelf-arrow-right" data-scroll-shelf="reserve-shelf-track" data-direction="1" aria-label="Scroll Reserve Books right">&#8250;</button>
+        </div>
+        <div class="shelf-ledge" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Donate Books & Exchange Books Side-by-Side Parchment Sections -->
+  <section class="parchment-duo-section" id="donate-exchange">
+    <div class="container parchment-duo-grid">
+      <article class="parchment-card">
+        <div class="parchment-card-inner">
+          <div class="parchment-ornament" aria-hidden="true">&#10086; &#10086; &#10086;</div>
+          <h2>Donate Books</h2>
+          <p>Give your pre-loved books a new home.</p>
+          <div class="parchment-actions">
+            <button type="button" class="btn btn-primary" data-open-modal="donate-modal">Donate Books</button>
+            <a href="{{ url_for('donate_page') }}" class="btn btn-secondary btn-sm">Donation Ledger</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="parchment-card">
+        <div class="parchment-card-inner">
+          <div class="parchment-ornament" aria-hidden="true">&#10086; &#10086; &#10086;</div>
+          <h2>Exchange Books</h2>
+          <p>Share your books and discover something new.</p>
+          <div class="parchment-actions">
+            <button type="button" class="btn btn-primary" data-open-modal="exchange-modal">Exchange Books</button>
+            <a href="{{ url_for('exchange_page') }}" class="btn btn-secondary btn-sm">Exchange Board</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Purpose of the Community Library Section -->
+  <section class="purpose-section" id="purpose">
+    <div class="container">
+      <div class="purpose-frame">
+        <div class="parchment-ornament" aria-hidden="true">&#10087;</div>
+        <h2>Purpose of the Community Library</h2>
+        <p>
+          Our goal is to make books more accessible to everyone. Through borrowing, donating and exchanging books, we hope to encourage reading, reduce book wastage and build a stronger reading community.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <script type="application/json" id="initial-books-data">{{ books | tojson }}</script>
+{% endblock %}

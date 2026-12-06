@@ -1,0 +1,87 @@
+{% extends "librarian/base_librarian.html" %}
+
+{% block title %}Exchange Management | Librarian Portal{% endblock %}
+
+{% block librarian_content %}
+  <h1 style="font-size: 2.1rem; color: var(--mahogany); margin-bottom: 6px;">Community Exchange Moderation</h1>
+  <p style="color: var(--ink-muted); margin-bottom: 20px;">Monitor exchange offers, pending requests, completed swaps, and reported listings. Private reader conversations remain read-protected.</p>
+
+  <form method="GET" action="{{ url_for('librarian.exchanges') }}" class="filter-toolbar">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="ex-q">Search Exchange Listings</label>
+      <input class="form-control" type="search" id="ex-q" name="q" value="{{ q }}" placeholder="Title, author, or reader name...">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="ex-status">Status</label>
+      <select class="form-control" id="ex-status" name="status">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Listings</option>
+        <option value="Open" {% if status_filter == 'Open' %}selected{% endif %}>Open</option>
+        <option value="Requested" {% if status_filter == 'Requested' %}selected{% endif %}>Requested</option>
+        <option value="Accepted" {% if status_filter == 'Accepted' %}selected{% endif %}>Accepted</option>
+        <option value="Completed" {% if status_filter == 'Completed' %}selected{% endif %}>Completed</option>
+        <option value="Cancelled" {% if status_filter == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+        <option value="Reported" {% if status_filter == 'Reported' %}selected{% endif %}>Reported Only</option>
+      </select>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary btn-sm">Apply Filter</button>
+    </div>
+  </form>
+
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Offered Book</th>
+          <th>Owner &amp; Location</th>
+          <th>Seeking</th>
+          <th>Requests</th>
+          <th>Status</th>
+          <th>Moderation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in listings %}
+          <tr>
+            <td>#{{ item.id }}</td>
+            <td><strong>{{ item.offered_title }}</strong><br><small>{{ item.author }} &bull; {{ item.category }}</small></td>
+            <td>{{ item.owner_name }}<br><small>{{ item.preferred_location or 'Neighborhood Commons' }}</small></td>
+            <td>{{ item.desired_book }}</td>
+            <td>{{ item.pending_count }} pending / {{ item.total_requests }} total</td>
+            <td>
+              <span class="status-badge">{{ item.status }}</span>
+              {% if item.is_reported %}
+                <br><span class="status-badge status-borrowed" style="margin-top: 4px;">Reported</span>
+                <br><small style="color: #6e2119;">{{ item.report_reason }}</small>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                {% if item.status not in ('Completed', 'Cancelled') %}
+                  <form method="POST" action="{{ url_for('librarian.exchanges') }}" onsubmit="return confirm('Remove/cancel this exchange listing?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="remove_listing">
+                    <input type="hidden" name="exchange_id" value="{{ item.id }}">
+                    <input type="hidden" name="reason" value="Removed by librarian moderation">
+                    <button type="submit" class="btn btn-danger-outline btn-sm">Remove Listing</button>
+                  </form>
+                {% endif %}
+                {% if item.is_reported %}
+                  <form method="POST" action="{{ url_for('librarian.exchanges') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="clear_report">
+                    <input type="hidden" name="exchange_id" value="{{ item.id }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">Clear Report</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7">No exchange records match this filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
