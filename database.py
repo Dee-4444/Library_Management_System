@@ -4,7 +4,10 @@ for the Digital Public Library and Book Exchange System."""
 import os
 import sqlite3
 from datetime import datetime, timezone
+from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash
+
+load_dotenv()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DATABASE_PATH") or os.path.join(BASE_DIR, "library.db")

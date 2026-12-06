@@ -4,10 +4,14 @@ import os
 import re
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 
 from app import create_app
-from database import CORE_CATEGORIES
+from create_librarian import create_librarian, main as create_librarian_main
+from create_librarian import reset_librarian_password
+from database import CORE_CATEGORIES, get_db_connection
 
 TEST_SECRET_KEY = "test-only-secret-key"
 
@@ -63,6 +67,156 @@ class LibraryAppTestCase(unittest.TestCase):
             ):
                 app = create_app({"DATABASE": db_path})
             self.assertEqual(app.config["SECRET_KEY"], TEST_SECRET_KEY)
+
+    def test_cli_created_librarian_can_log_in(self):
+        email = "created-via-cli@example.org"
+        password = "test-only-cli-password"
+        with patch.dict(os.environ, {"DATABASE_PATH": self.db_path}):
+            result = create_librarian("CLI Created Librarian", email, password)
+
+        self.assertIn("Created new librarian account", result)
+        response = self._post_form(
+            "/librarian/login",
+            {"email": email, "password": password},
+            path="/librarian/login",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/librarian/dashboard", response.location)
+        self.assertEqual(self.client.get("/librarian/dashboard").status_code, 200)
+
+    def test_password_reset_cli_changes_only_hash_and_switches_login_password(self):
+        email = "password-reset@example.org"
+        old_password = "test-only-old-password"
+        new_password = "test-only-new-password"
+        create_librarian(
+            "Password Reset Librarian",
+            email,
+            old_password,
+            db_path=self.db_path,
+            branch_id=1,
+            super_admin=False,
+        )
+
+        conn = get_db_connection(self.db_path)
+        before_users = {
+            row["id"]: dict(row) for row in conn.execute("SELECT * FROM users").fetchall()
+        }
+        account_id = next(
+            user_id for user_id, user in before_users.items() if user["email"] == email
+        )
+        before_branches = [
+            tuple(row)
+            for row in conn.execute(
+                "SELECT user_id, library_id, is_primary, assigned_at "
+                "FROM librarian_branches ORDER BY user_id, library_id"
+            ).fetchall()
+        ]
+        conn.close()
+
+        output = StringIO()
+        errors = StringIO()
+        with patch.dict(os.environ, {"DATABASE_PATH": self.db_path}):
+            with patch("sys.argv", ["create_librarian.py", "--reset-password"]), patch(
+                "builtins.input", return_value=email
+            ) as email_prompt, patch(
+                "getpass.getpass", side_effect=[new_password, new_password]
+            ) as hidden_prompt:
+                with redirect_stdout(output), redirect_stderr(errors):
+                    create_librarian_main()
+
+        self.assertEqual(email_prompt.call_count, 1)
+        self.assertEqual(hidden_prompt.call_count, 2)
+        self.assertIn("password reset successfully", output.getvalue().lower())
+        self.assertNotIn(old_password, output.getvalue() + errors.getvalue())
+        self.assertNotIn(new_password, output.getvalue() + errors.getvalue())
+
+        conn = get_db_connection(self.db_path)
+        after_users = {
+            row["id"]: dict(row) for row in conn.execute("SELECT * FROM users").fetchall()
+        }
+        after_branches = [
+            tuple(row)
+            for row in conn.execute(
+                "SELECT user_id, library_id, is_primary, assigned_at "
+                "FROM librarian_branches ORDER BY user_id, library_id"
+            ).fetchall()
+        ]
+        conn.close()
+        for user_id, before_user in before_users.items():
+            after_user = after_users[user_id]
+            if user_id == account_id:
+                before_user.pop("password_hash")
+                after_user.pop("password_hash")
+            self.assertEqual(after_user, before_user)
+        self.assertEqual(after_branches, before_branches)
+
+        old_client = self.app.test_client()
+        old_login = self._post_form(
+            "/librarian/login",
+            {"email": email, "password": old_password},
+            client=old_client,
+            path="/librarian/login",
+        )
+        self.assertEqual(old_login.status_code, 200)
+        self.assertIn("Invalid librarian credentials.", old_login.get_data(as_text=True))
+
+        new_client = self.app.test_client()
+        new_login = self._post_form(
+            "/librarian/login",
+            {"email": email, "password": new_password},
+            client=new_client,
+            path="/librarian/login",
+        )
+        self.assertEqual(new_login.status_code, 302)
+        self.assertEqual(new_client.get("/librarian/dashboard").status_code, 200)
+
+    def test_password_reset_rejects_non_librarian_accounts(self):
+        conn = get_db_connection(self.db_path)
+        reader = conn.execute("SELECT email FROM users WHERE role = 'user' LIMIT 1").fetchone()
+        conn.close()
+        self.assertIsNotNone(reader)
+
+        with self.assertRaisesRegex(ValueError, "librarian role"):
+            reset_librarian_password(
+                reader["email"], "test-only-new-password", db_path=self.db_path
+            )
+
+    def test_password_reset_confirmation_mismatch_does_not_change_account(self):
+        email = "mismatched-reset@example.org"
+        old_password = "test-only-old-password"
+        new_password = "test-only-new-password"
+        create_librarian(
+            "Mismatch Test Librarian",
+            email,
+            old_password,
+            db_path=self.db_path,
+        )
+        conn = get_db_connection(self.db_path)
+        before_hash = conn.execute(
+            "SELECT password_hash FROM users WHERE email = ?", (email,)
+        ).fetchone()["password_hash"]
+        conn.close()
+
+        output = StringIO()
+        errors = StringIO()
+        with patch.dict(os.environ, {"DATABASE_PATH": self.db_path}):
+            with patch("sys.argv", ["create_librarian.py", "--reset-password"]), patch(
+                "builtins.input", return_value=email
+            ), patch(
+                "getpass.getpass",
+                side_effect=[new_password, "test-only-different-password"],
+            ):
+                with redirect_stdout(output), redirect_stderr(errors):
+                    with self.assertRaises(SystemExit):
+                        create_librarian_main()
+
+        self.assertNotIn(new_password, output.getvalue() + errors.getvalue())
+        conn = get_db_connection(self.db_path)
+        after_hash = conn.execute(
+            "SELECT password_hash FROM users WHERE email = ?", (email,)
+        ).fetchone()["password_hash"]
+        conn.close()
+        self.assertEqual(after_hash, before_hash)
 
     def test_all_pages_and_updated_images(self):
         for route in ["/", "/books", "/donate", "/exchange", "/about", "/contact", "/login", "/signup", "/account", "/librarian/login"]:

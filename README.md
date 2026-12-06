@@ -149,10 +149,18 @@ No librarian passwords are ever hardcoded in source code. Create your first head
    ```bash
    python create_librarian.py
    ```
+   The CLI and web app load the same `.env` configuration and use `DATABASE_PATH`
+   consistently. Running the CLI for an existing email updates that account rather than
+   creating a duplicate.
    To create a branch-scoped librarian via CLI:
    ```bash
    python create_librarian.py --name "Branch Staff" --email "staff@library.local" --branch-id 1
    ```
+   To reset the password for an existing librarian without changing other account data:
+   ```bash
+   python create_librarian.py --reset-password
+   ```
+   The command prompts for the email, then prompts twice for the new password without echoing it.
 2. **One-Time Web Setup**: Visit `http://127.0.0.1:5000/librarian/setup` (locks automatically once any librarian exists).
 
 ---

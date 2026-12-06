@@ -14,10 +14,6 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from dotenv import load_dotenv
-
-load_dotenv()
-
 from database import CANONICAL_AVAILABILITIES, DB_PATH, init_db
 from librarian_routes import librarian_bp
 from search.search_service import search_books
